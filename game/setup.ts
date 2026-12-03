@@ -14,6 +14,6 @@ function savedToken() {
 }
 let socket: Socket | null = null;
 export function getSocket(): Socket {
-  if (!socket) socket = io(SERVER_URL, { transports: ['websocket'], autoConnect: false, reconnection: true, reconnectionDelayMax: 3000, timeout: 7000, auth: { sessionToken: savedToken() } });
+  if (!socket) socket = io(SERVER_URL, { transports: ['websocket'], forceNew: true, autoConnect: false, reconnection: true, reconnectionDelayMax: 3000, timeout: 7000, auth: { sessionToken: savedToken() } });
   return socket;
 }
