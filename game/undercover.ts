@@ -1,3 +1,4 @@
+import {getSkin,Skin} from './skins';
 import {useEffect,useRef,useState} from 'react';
 import {io,Socket} from 'socket.io-client';
 import {SERVER_URL} from './setup';
@@ -16,6 +17,6 @@ export function useUndercover(){
   const reset=()=>{save('');s.auth={};latest.current=null;setState(null);clear();};s.on('left',reset);s.on('expired',()=>{reset();setError('La salle a expiré. Créez ou rejoignez une nouvelle salle.');});
   return()=>{clear();s.disconnect();ref.current=null;};
  },[]);
- const send=(event:string,data:Record<string,unknown>={})=>{if(!ref.current?.connected||busy)return;setError('');setBusy(true);ref.current.emit('command',{event,data,revision:latest.current?.room.revision});if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(()=>{setBusy(false);setError('Le serveur ne répond pas. Votre action n’est pas confirmée.');ref.current?.emit('command',{event:'sync'});},8000);};
+ const send=(event:string,data:Record<string,unknown>={})=>{if(!ref.current?.connected||busy)return;setError('');setBusy(true);ref.current.emit('command',{event,data:(event==='create'||event==='join')?{...data,skin:getSkin()}:data,revision:latest.current?.room.revision});if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(()=>{setBusy(false);setError('Le serveur ne répond pas. Votre action n’est pas confirmée.');ref.current?.emit('command',{event:'sync'});},8000);};
  return {state,connected,error,busy,send,clearError:()=>setError('')};
 }

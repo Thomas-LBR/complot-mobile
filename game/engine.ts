@@ -1,3 +1,4 @@
+import {getSkin,Skin} from './skins';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSocket, rememberSession } from './setup';
 import { ActionType, GameState, RoleName, Variant } from './types';
@@ -40,8 +41,9 @@ export function useGameEngine() {
   }, []);
   return {
     ...state, connected, busy, error, roomCode: state.room?.code ?? null,
-    createRoom: (username: string) => emit('createRoom', { username }),
-    joinRoom: (roomCode: string, username: string) => emit('joinRoom', { roomCode, username }),
+    createRoom: (username: string) => emit('createRoom', { username, skin:getSkin() }),
+    joinRoom: (roomCode: string, username: string) => emit('joinRoom', { roomCode, username, skin:getSkin() }),
+    setSkin: (skin:Skin) => emit('setSkin',{skin}),
     setReady: () => emit('setReady'), setVariant: (variant: Variant) => emit('setVariant', { variant }),
     startGame: () => emit('startGame'), draftRole: (role: RoleName) => emit('draftRole', { role }),
     act: (type: ActionType, targetId?: string, targetRole?: RoleName) => emit('act', { type, targetId, targetRole }),

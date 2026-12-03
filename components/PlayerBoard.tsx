@@ -1,3 +1,4 @@
+import SkinAvatar from './SkinAvatar';
 import React, { useEffect, useRef } from 'react';
 import { LayoutChangeEvent, View } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withDelay, withSequence, withTiming, useReducedMotion } from 'react-native-reanimated';
@@ -28,7 +29,7 @@ export default function PlayerBoard({ player, isActive, isTarget, isMe, event, o
   return <Animated.View style={[{ alignItems: 'center', gap: 6, width: '100%' }, area]}>
     <View onLayout={e => onAnchor?.('avatar', e)} style={{ borderWidth: isActive || isTarget ? 2 : 1, borderColor: involved ? (event.kind === 'block' ? '#79D7FF' : C.gold) : isTarget ? C.red : isActive ? C.gold : '#53634F', borderRadius: 30, padding: 3, backgroundColor: '#0B1A14' }}>
       {isActive && <Animated.View style={[{ position: 'absolute', inset: -5, borderRadius: 35, borderColor: C.gold, borderWidth: 2 }, halo]}/>}
-      <View style={{ width: 36, height: 36, borderRadius: 24, backgroundColor: player.alive ? colorFromUsername(player.username) : '#626962', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: C.text, fontSize: 12, fontFamily: sansBold }}>{initials(player.username)}</Text></View>
+      <SkinAvatar skin={player.skin} size={36}/>
       {isMe && <View style={{ position: 'absolute', right: -3, bottom: -2, borderRadius: 8, width: 15, height: 15, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: C.bg, fontSize: 9 }}>★</Text></View>}
     </View>
     <Text numberOfLines={2} style={{ color: isActive ? '#F4D696' : C.text, fontFamily: sansBold, fontSize: 11, textAlign: 'center', maxWidth: 125 }}>{player.username}{isMe ? ' · vous' : ''}</Text>

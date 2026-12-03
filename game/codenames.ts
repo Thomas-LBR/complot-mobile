@@ -1,9 +1,10 @@
+import {getSkin,Skin} from './skins';
 import {useEffect,useRef,useState} from 'react';
 import {io,Socket} from 'socket.io-client';
 import {SERVER_URL} from './setup';
 export type Team='red'|'blue';
 export type Identity=Team|'green'|'neutral'|'assassin';
-export type CNPlayer={id:string;name:string;team:Team;role:'spy'|'agent';ready:boolean;connected:boolean};
+export type CNPlayer={skin?:Skin;id:string;name:string;team:Team;role:'spy'|'agent';ready:boolean;connected:boolean};
 export type CNState={myId:string;privateKey:Identity[]|null;allKeys:Record<Team,Identity[]>|null;canClue:boolean;canGuess:boolean;room:{code:string;hostId:string;mode:'classic'|'duo';turns:number;errors:number;phase:string;stage:string;team:Team|null;board:{word:string;revealed:Identity|null;missed:Team[]}[];clue:{word:string;number:number|'unlimited';team:Team}|null;guesses:number;limit:number|null;innocent:number;closed:number;sudden:boolean;winner:string|null;reason:string;history:{id:number;text:string}[];revision:number;penalized:boolean;remaining:{red?:number;blue?:number;total?:number;redDone?:boolean;blueDone?:boolean}|null;score:number|null;paused:boolean;players:CNPlayer[]}};
 let memoryToken='';
 function token(){try{return typeof window!=='undefined'?window.sessionStorage?.getItem('codenames.session')||memoryToken:memoryToken;}catch{return memoryToken;}}
@@ -19,6 +20,6 @@ export function useCodenames(){
   const reset=()=>{save('');s.auth={};latest.current=null;setState(null);clear();};s.on('left',reset);s.on('expired',()=>{reset();setError('La salle a expiré. Créez ou rejoignez une nouvelle salle.');});
   return()=>{clear();s.disconnect();ref.current=null;};
  },[]);
- const send=(event:string,data:Record<string,unknown>={})=>{if(!ref.current?.connected||busy)return;setError('');setBusy(true);ref.current.emit('command',{event,data,revision:latest.current?.room.revision});if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(()=>{setBusy(false);setError('Le serveur ne répond pas. Votre action n’est pas confirmée.');ref.current?.emit('command',{event:'sync'});},8000);};
+ const send=(event:string,data:Record<string,unknown>={})=>{if(!ref.current?.connected||busy)return;setError('');setBusy(true);ref.current.emit('command',{event,data:(event==='create'||event==='join')?{...data,skin:getSkin()}:data,revision:latest.current?.room.revision});if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(()=>{setBusy(false);setError('Le serveur ne répond pas. Votre action n’est pas confirmée.');ref.current?.emit('command',{event:'sync'});},8000);};
  return {state,connected,error,busy,send,clearError:()=>setError('')};
 }

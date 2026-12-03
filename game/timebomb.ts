@@ -1,8 +1,9 @@
+import {getSkin,Skin} from './skins';
 import { useEffect, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { SERVER_URL } from './setup';
 export type Cable = 'safe'|'yellow'|'blue'|'red'|'pink'|'green'|'orange';
-export type TBPlayer = {id:string;name:string;ready:boolean;connected:boolean;role:string|null;cards:{id:string}[]};
+export type TBPlayer = {skin?:Skin;id:string;name:string;ready:boolean;connected:boolean;role:string|null;cards:{id:string}[]};
 export type TimebombState = {myId:string;role:string|null;composition:{type:Cable;count:number}[];room:{code:string;hostId:string;phase:string;mode:string;firstId:string|null;round:number;cuts:number;limit:number;activeId:string;forcedId:string|null;colors:Cable[];revealed:{type:Cable;actorId:string;targetId:string;round:number;number:number}[];protected:Cable[];pending:{type:string;actorId:string;options:Cable[]}|null;history:{id:number;text:string}[];winner:string|null;reason:string;paused:boolean;players:TBPlayer[]}};
 export const CABLES:Record<Cable,{label:string;color:string;symbol:string;effect:string}> = {
  safe:{label:'Désamorçage',color:'#7DE2C0',symbol:'✓',effect:'Trouvez tous les câbles de désamorçage pour sauver Londres. En Evolution, protégez une couleur déjà révélée, sauf jaune.'},
@@ -24,6 +25,6 @@ export function useTimebomb(){
  s.on('connect',()=>{setConnected(true);setError('');});s.on('disconnect',()=>{setConnected(false);clear();});s.on('connect_error',()=>{setConnected(false);clear();});
  s.on('session',(value:string)=>{saveToken(value);s.auth={token:value};});s.on('state',(value:TimebombState)=>{setState(value);setError('');clear();});s.on('errorMessage',(message:string)=>{setError(message);clear();});s.on('left',()=>{saveToken('');s.auth={};setState(null);clear();});s.on('expired',()=>{saveToken('');s.auth={};setState(null);setError('La salle a expiré. Créez ou rejoignez une salle.');clear();});
  return()=>{if(timer.current)clearTimeout(timer.current);s.disconnect();ref.current=null;};},[]);
- const send=(event:string,data:object={})=>{if(!ref.current?.connected){setError('Connexion en cours. Le serveur gratuit peut prendre une minute à démarrer.');return;}setError('');setBusy(true);if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(()=>{setBusy(false);setError('Le serveur ne répond pas. Réessayez.');},12000);ref.current.emit('command',{event,data});};
+ const send=(event:string,data:object={})=>{if(!ref.current?.connected){setError('Connexion en cours. Le serveur gratuit peut prendre une minute à démarrer.');return;}setError('');setBusy(true);if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(()=>{setBusy(false);setError('Le serveur ne répond pas. Réessayez.');},12000);ref.current.emit('command',{event,data:(event==='create'||event==='join')?{...data,skin:getSkin()}:data});};
  return {state,connected,error,busy,send,clearError:()=>setError('')};
 }

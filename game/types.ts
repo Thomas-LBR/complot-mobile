@@ -1,7 +1,9 @@
+import {Skin} from './skins';
 export type RoleName = 'Duchesse' | 'Assassin' | 'Capitaine' | 'Comtesse' | 'Ambassadeur' | 'Inquisiteur';
 export type Variant = 'Ambassadeur' | 'Inquisiteur';
 export interface CardState { role: RoleName; revealed: boolean }
 export interface PublicPlayer {
+  skin?:Skin;
   id: string; username: string; coins: number; alive: boolean; influenceCount: number;
   revealedInfluences: CardState[]; connected: boolean; ready: boolean; drafted: boolean;
   wins: number; eliminatedAt: number | null;
