@@ -26,7 +26,7 @@ export default function InstallApp() {
     finally { (window as InstallWindow).tableInstallPrompt = null; setReady(false); setBusy(false); }
   };
   return <View style={{ borderWidth: 1, borderColor: '#60716A', backgroundColor: '#223B3B', borderRadius: 18, padding: 20, gap: 12 }}>
-    <Text style={{ color: '#F4DEAD', fontFamily: sansBold, fontSize: 16 }}>Vos trois jeux, une icône.</Text>
+    <Text style={{ color: '#F4DEAD', fontFamily: sansBold, fontSize: 16 }}>Tous vos jeux, une icône.</Text>
     <Text style={{ color: '#E3E7DE', fontSize: 13, lineHeight: 21 }}>Ajoutez La Table des Amis à votre écran d’accueil. Gratuit, sans passer par un store. Internet reste nécessaire pour jouer.</Text>
     <Pressable accessibilityRole="button" accessibilityLabel="Installer l’application" disabled={busy} onPress={install} style={({ pressed }) => ({ alignSelf: 'flex-start', backgroundColor: '#E4C784', borderRadius: 12, padding: 14, opacity: pressed || busy ? .65 : 1 })}>
       <Text style={{ color: '#203031', fontFamily: sansBold, fontSize: 13 }}>{busy ? 'Installation…' : ready ? 'Installer l’application' : 'Ajouter à mon écran d’accueil'}</Text>

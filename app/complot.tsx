@@ -1,3 +1,4 @@
+import RoomControls from '../components/RoomControls';
 import React, { useEffect, useState } from 'react';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
@@ -32,10 +33,10 @@ export default function Home() {
   };
   if (e.room) return <Redirect href={e.room.phase === 'waiting' ? '/lobby' : '/game'} />;
   const cardW = wide ? 165 : Math.min(130, (width - 90) / 2);
-  return <SafeAreaView style={ui.page}><Atmosphere/><KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+  return <SafeAreaView style={ui.page}><Atmosphere/><RoomControls myId={e.myId} connected={e.connected} busy={e.busy} onLeave={e.leave} onRemove={e.removeDisconnected} continues/><KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[ui.container, { paddingHorizontal: wide ? 48 : 20, maxWidth: 1320 }]}>
       <Header connected={e.connected} onRules={() => setRules(true)} />
-      <ActionButton label="← Tous les jeux" onPress={() => router.replace('/')} />
+      
       <View style={{ flexDirection: wide ? 'row' : 'column', gap: wide ? 70 : 26, paddingTop: wide ? 22 : 6, paddingBottom: 16, alignItems: 'center' }}>
         <Entrance style={{ flex: wide ? 1.25 : undefined, width: wide ? undefined : '100%', gap: 19 }}>
           <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}><View style={{ width: 24, height: 1, backgroundColor: C.gold }}/><Text style={ui.eyebrow}>BLUFF. AUDACE. TRAHISON.</Text></View>

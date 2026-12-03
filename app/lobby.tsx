@@ -1,3 +1,4 @@
+import RoomControls from '../components/RoomControls';
 import React, { useState } from 'react';
 import { Redirect } from 'expo-router';
 import Constants from 'expo-constants';
@@ -29,8 +30,8 @@ export default function Lobby() {
       else { await Share.share({ message }); setShared('Code prêt à partager.'); }
     } catch { setShared(`Partagez ce code à vos amis : ${r.code}`); }
   };
-  return <SafeAreaView style={ui.page}><Atmosphere/><ScrollView contentContainerStyle={ui.container}>
-    <Header connected={e.connected} onRules={() => setRules(true)} right={<ActionButton small label="Quitter" variant="ghost" onPress={() => setLeaving(true)} />} />
+  return <SafeAreaView style={ui.page}><Atmosphere/><RoomControls code={e.room?.code} players={e.room?.players} hostId={e.room?.host} myId={e.myId} connected={e.connected} busy={e.busy} onLeave={e.leave} onRemove={e.removeDisconnected} continues/><ScrollView contentContainerStyle={ui.container}>
+    <Header connected={e.connected} onRules={() => setRules(true)}  />
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10 }}><View style={{ flex: 1, gap: 8 }}><Text style={ui.eyebrow}>LE SALON PRIVÉ</Text><Text style={[ui.title, { fontSize: wide ? 50 : 36 }]}>L’équipage se rassemble.</Text><Text style={ui.body}>Prenez place. La première alliance commence ici.</Text></View>{wide && <View style={{ flexDirection: 'row', paddingHorizontal: 35 }}><Card role="Comtesse" width={65} height={98} style={{ transform: [{ rotate: '-12deg' }] }}/><Card faceDown width={65} height={98} style={{ marginLeft: -12, transform: [{ rotate: '10deg' }] }}/></View>}</View>
     {!!e.error && <Notice text={e.error} danger onClose={e.clearError} />}
     <View style={{ flexDirection: wide ? 'row' : 'column', gap: 24 }}>

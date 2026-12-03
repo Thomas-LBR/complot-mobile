@@ -1,3 +1,4 @@
+import RoomControls from '../components/RoomControls';
 import React, { useEffect, useState } from 'react';
 import { Redirect } from 'expo-router';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
@@ -73,13 +74,13 @@ export default function Game() {
             {!eligible && a.stage !== 'awaitingReveal' && <Text style={{ color: C.gold, fontSize: 12 }}>{a.respondedIds.includes(e.myId || '') ? 'Votre réponse est enregistrée.' : `En attente ${a.awaitingId ? `de ${r.players.find(p => p.id === a.awaitingId)?.username}` : 'des autres joueurs'}…`}</Text>}
           </View> : null;
 
-  return <SafeAreaView style={ui.page}><Atmosphere/>
+  return <SafeAreaView style={ui.page}><Atmosphere/><RoomControls onRestart={r.phase==='finished'?()=>e.rematch():undefined} code={e.room?.code} players={e.room?.players} hostId={e.room?.host} myId={e.myId} connected={e.connected} busy={e.busy} onLeave={e.leave} onRemove={e.removeDisconnected} continues/>
     <Frame style={inGame ? { flex: 1, minHeight: 0, width: '100%', maxWidth: 1384, alignSelf: 'center', paddingHorizontal: wide ? 24 : 10, paddingVertical: 8, gap: 8 } : { flex: 1 }} {...(!inGame ? { contentContainerStyle: [ui.container, { padding: wide ? 28 : 16 }] } : {})}>
     {inGame ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
       <Pressable accessibilityRole="button" accessibilityLabel="Menu de la partie" onPress={() => setMenuOpen(true)} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="menu"/></Pressable>
       <View style={{ flex: 1, gap: 2 }}><Text style={{ color: C.gold, fontSize: 11 }}>TABLE {r.code} · TOUR {r.turn}</Text><Text numberOfLines={1} style={{ color: C.muted, fontSize: 10 }}>{r.players.filter(p => p.alive).length} en jeu · Manche {r.round}{!e.connected ? ' · Reconnexion…' : ''}</Text></View>
       <ActionButton label="Ma main" variant="ghost" small onPress={() => setHandOpen(true)} disabled={!!e.mustReveal || !!e.exchangeOptions || !!e.inspection}/>
-    </View> : <Header connected={e.connected} onRules={() => setRules(true)} right={<ActionButton label="Quitter" variant="ghost" small onPress={() => setLeaving(true)} />} />}
+    </View> : <Header connected={e.connected} onRules={() => setRules(true)}  />}
     {!!e.error && <Notice danger text={e.error} onClose={e.clearError} />}
     {!inGame && !e.connected && <Notice danger text="Connexion perdue. Votre place est conservée pendant la reconnexion."/>}
     {!inGame && r.paused && <View style={{ gap: 8 }}><Notice text="Partie en pause : un joueur se reconnecte."/><ActionButton label="Gérer la table" variant="ghost" onPress={() => setMenuOpen(true)}/></View>}
