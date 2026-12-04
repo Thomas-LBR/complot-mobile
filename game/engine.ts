@@ -1,3 +1,4 @@
+import {trackPresence} from './presence';
 import {getSkin,Skin} from './skins';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSocket, rememberSession } from './setup';
@@ -24,8 +25,10 @@ export function useGameEngine() {
     s.on('sessionExpired', onExpired);
     s.on('connect', onConnect); s.on('disconnect', onDisconnect); s.on('errorMessage', onError);
     s.on('connect_error', onDisconnect); setConnected(s.connected);
+    const stopPresence = trackPresence(s);
     if (s.connected) s.emit('sync'); else s.connect();
     return () => {
+      stopPresence();
       s.off('gameState', onState); s.off('session', onSession); s.off('leftRoom', onLeft);
       s.off('sessionExpired', onExpired);
       s.off('connect', onConnect); s.off('disconnect', onDisconnect); s.off('errorMessage', onError); s.off('connect_error', onDisconnect);

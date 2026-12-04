@@ -1,3 +1,4 @@
+import {trackPresence} from './presence';
 import {getSkin,Skin} from './skins';
 import {useEffect,useRef,useState} from 'react';
 import {io,Socket} from 'socket.io-client';
@@ -10,7 +11,7 @@ function readToken(){try{return typeof window!=='undefined'?window.sessionStorag
 function saveToken(v:string){token=v;try{if(typeof window!=='undefined')window.sessionStorage?.setItem('chateau.session',v);}catch{}}
 export function useChateau(){
  const [state,setState]=useState<CCState|null>(null),[connected,setConnected]=useState(false),[error,setError]=useState(''),[busy,setBusy]=useState(false);const ref=useRef<Socket|null>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null);
- useEffect(()=>{const s=io(SERVER_URL+'/chateau',{transports:['websocket'],auth:{token:readToken()},reconnection:true,reconnectionDelayMax:3000});ref.current=s;const clear=()=>{setBusy(false);if(timer.current)clearTimeout(timer.current)};s.on('connect',()=>{setConnected(true);setError('')});s.on('disconnect',()=>{setConnected(false);clear()});s.on('connect_error',()=>{setConnected(false);clear()});s.on('session',(v:string)=>{saveToken(v);s.auth={token:v}});s.on('state',(v:CCState)=>{setState(v);setError('');clear()});s.on('errorMessage',(v:string)=>{setError(v);clear()});s.on('left',()=>{saveToken('');s.auth={};setState(null);clear()});s.on('expired',()=>{saveToken('');s.auth={};setState(null);setError('La salle a expiré.');clear()});return()=>{clear();s.disconnect();ref.current=null}},[]);
+ useEffect(()=>{const s=io(SERVER_URL+'/chateau',{transports:['websocket'],auth:{token:readToken()},reconnection:true,reconnectionDelayMax:3000});ref.current=s;const stopPresence=trackPresence(s);const clear=()=>{setBusy(false);if(timer.current)clearTimeout(timer.current)};s.on('connect',()=>{setConnected(true);setError('')});s.on('disconnect',()=>{setConnected(false);clear()});s.on('connect_error',()=>{setConnected(false);clear()});s.on('session',(v:string)=>{saveToken(v);s.auth={token:v}});s.on('state',(v:CCState)=>{setState(v);setError('');clear()});s.on('errorMessage',(v:string)=>{setError(v);clear()});s.on('left',()=>{saveToken('');s.auth={};setState(null);clear()});s.on('expired',()=>{saveToken('');s.auth={};setState(null);setError('La salle a expiré.');clear()});return()=>{stopPresence();clear();s.disconnect();ref.current=null}},[]);
  const send=(event:string,data:Record<string,unknown>={})=>{if(!ref.current?.connected)return;setBusy(true);ref.current.emit('command',{event,data:(event==='create'||event==='join')?{...data,skin:getSkin()}:data});if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(()=>setBusy(false),5000)};
  return {state,connected,error,busy,send,clearError:()=>setError('')};
 }

@@ -1,3 +1,4 @@
+import {trackPresence} from './presence';
 import {getSkin,Skin} from './skins';
 import { BangVisual } from './bang-visuals';
 import { useEffect, useRef, useState } from 'react';
@@ -13,11 +14,11 @@ function saveToken(value:string){token=value;try{if(typeof window!=='undefined')
 export function useBang(){
  const [state,setState]=useState<BangState|null>(null),[connected,setConnected]=useState(false),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const ref=useRef<Socket|null>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null);
- useEffect(()=>{const s=io(SERVER_URL+'/bang',{transports:['websocket'],auth:{token:readToken()},reconnection:true,reconnectionDelayMax:3000});ref.current=s;
+ useEffect(()=>{const s=io(SERVER_URL+'/bang',{transports:['websocket'],auth:{token:readToken()},reconnection:true,reconnectionDelayMax:3000});ref.current=s;const stopPresence=trackPresence(s);
  const clear=()=>{setBusy(false);if(timer.current)clearTimeout(timer.current);};
  s.on('connect',()=>{setConnected(true);setError('');});s.on('disconnect',()=>{setConnected(false);clear();});s.on('connect_error',()=>{setConnected(false);clear();});
  s.on('session',(value:string)=>{saveToken(value);s.auth={token:value};});s.on('state',(value:BangState)=>{setState(value);setError('');clear();});s.on('errorMessage',(message:string)=>{setError(message);clear();});s.on('left',()=>{saveToken('');s.auth={};setState(null);clear();});s.on('expired',()=>{saveToken('');s.auth={};setState(null);setError('La salle a expiré. Créez ou rejoignez une salle.');clear();});
- return()=>{if(timer.current)clearTimeout(timer.current);s.disconnect();ref.current=null;};},[]);
+ return()=>{stopPresence();if(timer.current)clearTimeout(timer.current);s.disconnect();ref.current=null;};},[]);
  const send=(event:string,data:object={})=>{if(!ref.current?.connected){setError('Connexion en cours. Le serveur gratuit peut prendre une minute à démarrer.');return;}setError('');setBusy(true);if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(()=>{setBusy(false);setError('Le serveur ne répond pas. Réessayez.');},12000);ref.current.emit('command',{event,data:(event==='create'||event==='join')?{...data,skin:getSkin()}:data});};
  return {state,connected,error,busy,send,clearError:()=>setError('')};
 }
