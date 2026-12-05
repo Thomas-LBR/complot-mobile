@@ -12,7 +12,7 @@ import { arcadeStyles as a } from '../game/arcade';
 import { useSecretRoom } from '../game/undercover';
 
 const accent = '#FFAA84';
-const rules = 'Une personne tirée au sort lit une question en secret et désigne quelqu’un. La personne désignée peut confirmer son shot pour lire la question. Si tout le monde confirme, la carte se retourne pour toute la table. Eau ou soft bienvenus, et chacun peut passer.';
+const rules = 'Une personne tirée au sort lit une question en secret et désigne quelqu’un. La personne désignée peut confirmer son shot pour lire la question. Si tous les joueurs sauf le lecteur confirment, la carte se retourne pour toute la table. Eau ou soft bienvenus, et chacun peut passer.';
 
 export default function Shot() {
   const game = useSecretRoom('shot');
@@ -49,9 +49,9 @@ export default function Shot() {
           {r.target&&<Text style={a.body}>{myId===r.target?'Tu es la personne désignée.':'Personne désignée · '+playerName(r.target)}</Text>}
         </ArcadePanel>
         {r.stage==='choice'&&<ArcadePanel title="RÉVÉLATION">
-          <Text style={a.body}>{myId===r.target?'Tu peux découvrir la question en privé.':'Si tout le monde participe, la question sera visible par tous.'} Eau ou soft au choix.</Text>
-          {state.choice===null?<>{action(myId===r.target?'J’AI BU · VOIR LA QUESTION':'J’AI BU','vote',{drink:true,round:r.round})}{action('JE PASSE','vote',{drink:false,round:r.round},true)}</>:<Text style={a.label}>Ton choix est enregistré.</Text>}
-          <Text style={a.body}>{r.answers} / {r.players.length} réponses</Text>
+          <Text style={a.body}>{myId===r.target?'Tu peux découvrir la question en privé.':'Si tous les joueurs sauf le lecteur participent, la question sera visible par tous.'} Eau ou soft au choix.</Text>
+          {myId===r.reader?<Text style={a.body}>Tu as lu la carte. Les autres joueurs font leur choix.</Text>:state.choice===null?<>{action(myId===r.target?'J’AI BU · VOIR LA QUESTION':'J’AI BU','vote',{drink:true,round:r.round})}{action('JE PASSE','vote',{drink:false,round:r.round},true)}</>:<Text style={a.label}>Ton choix est enregistré.</Text>}
+          <Text style={a.body}>{r.answers} / {r.eligibleVoters} réponses</Text>
         </ArcadePanel>}
         {host&&<View style={a.row}>{(r.stage!=='pick'||myId!==r.reader)&&action('CARTE SUIVANTE','next')}{action('TERMINER','finish',{},true)}</View>}
       </View>}
