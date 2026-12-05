@@ -23,7 +23,7 @@ export default function Shot() {
   const [showRules,setShowRules] = useState(false);
   const state = game.state, r = state?.room, myId = state?.myId;
   const host = r?.hostId === myId;
-  const playerName = (id:string) => r.players.find((p:{id:string})=>p.id===id)?.name;
+  const playerName = (id:string) => r?.players?.find((p:{id:string})=>p.id===id)?.name || 'Joueur';
   const disabled = !game.connected || game.busy;
   const action = (label:string,event:string,data:Record<string,unknown>={},secondary=false) =>
     <ArcadeButton label={label} color={accent} secondary={secondary} disabled={disabled} onPress={()=>game.send(event,data)}/>;
