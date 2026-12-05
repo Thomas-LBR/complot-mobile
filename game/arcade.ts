@@ -8,6 +8,7 @@ export const GAME_CATALOG=[
  {id:'chateau',title:'Château Combo',marquee:'CHATEAU',min:2,max:5,route:'/chateau',accent:'#C8E68E',shade:'#2F3847',genre:'COMBOS / STRATÉGIE',pitch:'Neuf personnages. Une cour à votre image.',description:'Recrutez au Village ou au Château, assemblez les blasons et construisez les meilleures combinaisons.'},
  {id:'codenames',title:'Codenames',marquee:'CODENAMES',min:2,max:12,route:'/codenames',accent:'#87B8FF',shade:'#202F57',genre:'MOTS / COOPÉRATION',pitch:'Un mot suffit pour tout faire basculer.',description:'Classique en équipes ou mission coopérative en Duo. Reliez les mots et évitez les assassins.'},
  {id:'undercover',title:'Undercover',marquee:'UNDERCOVER',min:3,max:20,route:'/undercover',accent:'#FF91C4',shade:'#482447',genre:'MOTS / IDENTITÉS SECRÈTES',pitch:'Votre mot est secret. Votre camp aussi.',description:'Donnez des indices, écoutez les suspects et votez. Huit rôles spéciaux peuvent pimenter la partie.'},
+ {id:'shot',title:'À qui le shot ?',marquee:'A QUI LE SHOT ?',min:3,max:20,route:'/shot',accent:'#FFAA84',shade:'#49243B',genre:'SOIRÉE / QUESTIONS',pitch:'Tu sais qui. Mais sais-tu pourquoi ?',description:'Une question secrète, un prénom et une révélation à choisir. Avec ou sans alcool.'},
 ] as const;
 export type ArcadeGame=typeof GAME_CATALOG[number];
 export type ArcadeGameId=ArcadeGame['id'];
