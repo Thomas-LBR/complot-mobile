@@ -4,6 +4,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ARCADE as A, ArcadeGameId, arcadeGame, arcadeStyles as a, GAME_CATALOG } from '../game/arcade';
 import { switchGroup } from '../game/groupSession';
+import { inviteOrigin } from '../game/inviteLinks';
 import { ArcadeButton, ArcadePanel } from './ArcadeUI';
 import Text from './Text';
 
@@ -16,7 +17,7 @@ const QRCode = require('qrcode-terminal/vendor/QRCode') as new (version: number,
 };
 const qrLevel = require('qrcode-terminal/vendor/QRCode/QRErrorCorrectLevel').M as number;
 
-function ArcadeDialog({ title, open, onClose, children }: {
+export function ArcadeDialog({ title, open, onClose, children }: {
   title: string; open: boolean; onClose: () => void; children: React.ReactNode;
 }) {
   return (
@@ -65,9 +66,7 @@ export function InviteRoom({ gameId, code }: { gameId: ArcadeGameId; code: strin
   const [open, setOpen] = useState(false);
   const [feedback, setFeedback] = useState('');
   const game = arcadeGame(gameId);
-  const origin = Platform.OS === 'web' && typeof window !== 'undefined'
-    ? window.location.origin
-    : process.env.EXPO_PUBLIC_WEB_URL || 'https://complot-mobile.onrender.com';
+  const origin = inviteOrigin();
   const url = `${origin.replace(/\/$/, '')}${game.route}?mode=join&code=${encodeURIComponent(code)}`;
   const share = async () => {
     try {
