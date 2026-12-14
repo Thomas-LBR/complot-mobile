@@ -1,7 +1,8 @@
+import { registerRoomSocket, saveRoomSession } from './groupSession';
 import {trackPresence} from './presence';
 import {getSkin,Skin} from './skins';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getSocket, rememberSession } from './setup';
+import { getSocket } from './setup';
 import { ActionType, GameState, RoleName, Variant } from './types';
 const initial: GameState = { room: null, myId: null, myCards: [], mustReveal: null, exchangeOptions: null, inspection: null, draftRoles: [] };
 export function useGameEngine() {
@@ -18,16 +19,18 @@ export function useGameEngine() {
     const onConnect = () => setConnected(true);
     const onDisconnect = () => { setConnected(false); clearBusy(); };
     const onError = (message: string) => { setError(message); clearBusy(); };
-    const onSession = ({ token }: { token: string }) => { rememberSession(token); s.auth = { sessionToken: token }; };
-    const onLeft = () => { rememberSession(''); s.auth = {}; setState(initial); clearBusy(); };
+    const onSession = ({ token }: { token: string }) => { saveRoomSession('complot', token); s.auth = { sessionToken: token }; };
+    const onLeft = () => { saveRoomSession('complot', ''); s.auth = {}; setState(initial); clearBusy(); };
     const onExpired = () => { onLeft(); setError('La salle a expiré ou le serveur a redémarré. Créez ou rejoignez une salle.'); };
     s.on('gameState', onState); s.on('session', onSession); s.on('leftRoom', onLeft);
     s.on('sessionExpired', onExpired);
     s.on('connect', onConnect); s.on('disconnect', onDisconnect); s.on('errorMessage', onError);
     s.on('connect_error', onDisconnect); setConnected(s.connected);
     const stopPresence = trackPresence(s);
+    const stopRoomSocket = registerRoomSocket('complot', s, onLeft);
     if (s.connected) s.emit('sync'); else s.connect();
     return () => {
+      stopRoomSocket();
       stopPresence();
       s.off('gameState', onState); s.off('session', onSession); s.off('leftRoom', onLeft);
       s.off('sessionExpired', onExpired);

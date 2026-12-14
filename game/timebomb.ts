@@ -1,3 +1,4 @@
+import { readRoomSession, registerRoomSocket, saveRoomSession } from './groupSession';
 import {trackPresence} from './presence';
 import {getSkin,Skin} from './skins';
 import { useEffect, useRef, useState } from 'react';
@@ -15,17 +16,15 @@ export const CABLES:Record<Cable,{label:string;color:string;symbol:string;effect
  green:{label:'Verte',color:'#ADD488',symbol:'▲',effect:'Explose dès la troisième carte, sauf si elle est protégée.'},
  orange:{label:'Orange',color:'#EEAD68',symbol:'◷',effect:'Chaque orange révélée avant la quatrième manche retire une coupure à cette dernière manche.'},
 };
-let token='';
-function readToken(){try{return typeof window!=='undefined'?window.sessionStorage?.getItem('timebomb.session')||token:token;}catch{return token;}}
-function saveToken(value:string){token=value;try{if(typeof window!=='undefined')window.sessionStorage?.setItem('timebomb.session',value);}catch{/* Optional persistence. */}}
 export function useTimebomb(){
  const [state,setState]=useState<TimebombState|null>(null),[connected,setConnected]=useState(false),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const ref=useRef<Socket|null>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null);
- useEffect(()=>{const s=io(SERVER_URL+'/timebomb',{transports:['websocket'],auth:{token:readToken()},reconnection:true,reconnectionDelayMax:3000});ref.current=s;const stopPresence=trackPresence(s);
+ useEffect(()=>{const s=io(SERVER_URL+'/timebomb',{transports:['websocket'],auth:{token:readRoomSession('timebomb')},reconnection:true,reconnectionDelayMax:3000});ref.current=s;const stopPresence=trackPresence(s);
  const clear=()=>{setBusy(false);if(timer.current)clearTimeout(timer.current);};
  s.on('connect',()=>{setConnected(true);setError('');});s.on('disconnect',()=>{setConnected(false);clear();});s.on('connect_error',()=>{setConnected(false);clear();});
- s.on('session',(value:string)=>{saveToken(value);s.auth={token:value};});s.on('state',(value:TimebombState)=>{setState(value);setError('');clear();});s.on('errorMessage',(message:string)=>{setError(message);clear();});s.on('left',()=>{saveToken('');s.auth={};setState(null);clear();});s.on('expired',()=>{saveToken('');s.auth={};setState(null);setError('La salle a expiré. Créez ou rejoignez une salle.');clear();});
- return()=>{stopPresence();if(timer.current)clearTimeout(timer.current);s.disconnect();ref.current=null;};},[]);
+ s.on('session',(value:string)=>{saveRoomSession('timebomb', value);s.auth={token:value};});s.on('state',(value:TimebombState)=>{setState(value);setError('');clear();});s.on('errorMessage',(message:string)=>{setError(message);clear();});s.on('left',()=>{saveRoomSession('timebomb', '');s.auth={};setState(null);clear();});s.on('expired',()=>{saveRoomSession('timebomb', '');s.auth={};setState(null);setError('La salle a expiré. Créez ou rejoignez une salle.');clear();});
+ const stopRoomSocket = registerRoomSocket('timebomb', s, () => { saveRoomSession('timebomb', ''); s.auth = {}; setState(null); clear(); });
+ return()=>{stopRoomSocket();stopPresence();if(timer.current)clearTimeout(timer.current);s.disconnect();ref.current=null;};},[]);
  const send=(event:string,data:object={})=>{if(!ref.current?.connected){setError('Connexion en cours. Le serveur gratuit peut prendre une minute à démarrer.');return;}setError('');setBusy(true);if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(()=>{setBusy(false);setError('Le serveur ne répond pas. Réessayez.');},12000);ref.current.emit('command',{event,data:(event==='create'||event==='join')?{...data,skin:getSkin()}:data});};
  return {state,connected,error,busy,send,clearError:()=>setError('')};
 }

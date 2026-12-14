@@ -74,7 +74,7 @@ export default function Game() {
             {!eligible && a.stage !== 'awaitingReveal' && <Text style={{ color: C.gold, fontSize: 12 }}>{a.respondedIds.includes(e.myId || '') ? 'Votre réponse est enregistrée.' : `En attente ${a.awaitingId ? `de ${r.players.find(p => p.id === a.awaitingId)?.username}` : 'des autres joueurs'}…`}</Text>}
           </View> : null;
 
-  return <SafeAreaView style={ui.page}><Atmosphere/><RoomControls onRestart={r.phase==='finished'?()=>e.rematch():undefined} code={e.room?.code} players={e.room?.players} hostId={e.room?.host} myId={e.myId} connected={e.connected} busy={e.busy} onLeave={e.leave} onRemove={e.removeDisconnected} continues/>
+  return <SafeAreaView style={ui.page}><Atmosphere/><RoomControls gameId="complot" onRestart={r.phase==='finished'?()=>e.rematch():undefined} code={e.room?.code} players={e.room?.players} hostId={e.room?.host} myId={e.myId} connected={e.connected} busy={e.busy} onLeave={e.leave} onRemove={e.removeDisconnected} continues/>
     <Frame style={inGame ? { flex: 1, minHeight: 0, width: '100%', maxWidth: 1384, alignSelf: 'center', paddingHorizontal: wide ? 24 : 10, paddingVertical: 8, gap: 8 } : { flex: 1 }} {...(!inGame ? { contentContainerStyle: [ui.container, { padding: wide ? 28 : 16 }] } : {})}>
     {inGame ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
       <Pressable accessibilityRole="button" accessibilityLabel="Menu de la partie" onPress={() => setMenuOpen(true)} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="menu"/></Pressable>

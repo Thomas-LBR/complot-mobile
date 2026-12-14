@@ -29,7 +29,7 @@ export default function Shot() {
     <ArcadeButton label={label} color={accent} secondary={secondary} disabled={disabled} onPress={()=>game.send(event,data)}/>;
 
   return <SafeAreaView style={a.page}><ArcadeBackdrop/>
-    <RoomControls code={r?.code} players={r?.players} hostId={r?.hostId} myId={myId} connected={game.connected} busy={game.busy}
+    <RoomControls gameId="shot" code={r?.code} players={r?.players} hostId={r?.hostId} myId={myId} connected={game.connected} busy={game.busy}
       onLeave={()=>game.send('leave')} onRemove={id=>game.send('remove',{id})} onRestart={r?.phase==='finished'?()=>game.send('rematch'):undefined}/>
     <ScrollView contentContainerStyle={a.container} keyboardShouldPersistTaps="handled">
       <View style={[a.row,{justifyContent:'space-between'}]}><Text style={a.heading}>À qui le shot ?</Text>
@@ -40,7 +40,7 @@ export default function Shot() {
         onSubmit={()=>game.send(join?'join':'create',{name,code})}/>:
       r.phase==='waiting'?<ArcadeLobby gameId="shot" code={r.code} players={r.players} myId={myId} hostId={r.hostId} connected={game.connected} busy={game.busy}
         onReady={()=>game.send('ready')} onStart={()=>game.send('start')} onSkin={skin=>game.send('skin',{skin})}><Text style={a.body}>{rules}</Text></ArcadeLobby>:
-      r.phase==='finished'?<ArcadePanel title="FIN DE PARTIE">{host?action('RETOUR AU SALON','rematch'):<Text style={a.body}>L’hôte peut rouvrir le salon.</Text>}</ArcadePanel>:
+      r.phase==='finished'?<Text style={a.heading}>Partie terminée</Text>:
       <View style={{gap:16}}>
         <ArcadePanel title={'CARTE '+r.round}>
           <Text style={a.eyebrow}>{r.stage==='public'?'QUESTION PUBLIQUE':state.question?'POUR VOS YEUX SEULEMENT':'QUESTION SECRÈTE'}</Text>
