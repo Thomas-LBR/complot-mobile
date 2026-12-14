@@ -99,7 +99,7 @@ export function InviteRoom({ gameId, code }: { gameId: ArcadeGameId; code: strin
 }
 
 export function NextGame({ gameId, code, players, host, disabled, onReplay }: {
-  gameId: ArcadeGameId; code: string; players: number; host: boolean; disabled: boolean; onReplay: () => void;
+  gameId: ArcadeGameId; code: string; players: number; host: boolean; disabled: boolean; onReplay?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -124,12 +124,14 @@ export function NextGame({ gameId, code, players, host, disabled, onReplay }: {
     }
   }
 
+  if (!host && !onReplay) return null;
+
   return (
-    <View style={s.next}>
+    <View style={onReplay ? s.next : undefined}>
       {host ? (
         <View style={a.row}>
-          <ArcadeButton label="REJOUER" compact color={game.accent} disabled={disabled || busy} onPress={onReplay}/>
-          <ArcadeButton label="CHANGER DE JEU" compact secondary color={game.accent} disabled={disabled || busy} onPress={() => {
+          {onReplay && <ArcadeButton label="REJOUER" compact color={game.accent} disabled={disabled || busy} onPress={onReplay}/>}
+          <ArcadeButton label="CHANGER DE JEU" compact secondary={!!onReplay} color={game.accent} disabled={disabled || busy} onPress={() => {
             setError('');
             setOpen(true);
           }}/>
