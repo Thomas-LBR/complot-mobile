@@ -5,7 +5,7 @@ import {useEffect,useRef,useState} from 'react';
 import {io,Socket} from 'socket.io-client';
 import {SERVER_URL} from './setup';
 export type CNState=any;
-export function useSecretRoom(namespace:'shot'|'undercover'|'skyjo'){
+export function useSecretRoom(namespace:'shot'|'undercover'|'skyjo'|'president'){
 
 
 
