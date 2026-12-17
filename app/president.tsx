@@ -22,7 +22,7 @@ const suits=['♠','♥','♣','♦'];
 const suitNames=['pique','cœur','trèfle','carreau'];
 const accent='#FFD36B';
 const native=Platform.OS!=='web';
-const rules='Vide ta main avant les autres. Ouvre avec une à quatre cartes de même valeur. Suis avec autant de cartes, à valeur égale ou supérieure. Une égalité oblige le prochain joueur à poser la même combinaison ou à sauter son tour ; cette obligation disparaît s’il passe. Un 2 valide ferme le pli, sans contourner cette obligation. Complète quatre cartes de même valeur, même hors tour, pour couper et ouvrir un nouveau pli. À la manche suivante, les deux premiers échangent leurs cartes les plus faibles contre les plus fortes des deux derniers.';
+const rules='Vide ta main avant les autres. Ouvre avec une à quatre cartes de même valeur. Suis avec autant de cartes, à valeur égale ou supérieure. Une égalité oblige le prochain joueur à poser la même combinaison ou à sauter son tour ; cette obligation disparaît s’il passe. Un 2 valide ferme le pli, sans contourner cette obligation. Complète quatre cartes de même valeur, même hors tour, pour couper et ouvrir un nouveau pli. Un brelan posé en une seule fois ne peut pas être coupé par une carte seule. À la manche suivante, les deux premiers échangent leurs cartes les plus faibles contre les plus fortes des deux derniers.';
 
 function CardFace({card,width}:{card:Card;width:number}){
   const ink=card.suit%2?'#A52C4C':'#19172D';
@@ -119,7 +119,7 @@ function Board({state,busy,connected,send,width,height}:TableProps){
   const pile=r.pile;
   const run=pile?.run||pile?.cards||[];
   const matching=hand.filter(c=>c.rank===run[0]?.rank);
-  const cut=r.phase==='playing'&&run.length>0&&matching.length+run.length===4&&matching.length>0;
+  const cut=r.phase==='playing'&&!!pile&&pile.cards.length!==3&&run.length>0&&matching.length+run.length===4&&matching.length>0;
   const chosen=hand.filter(c=>picked.includes(c.id));
   const enabled=connected&&!busy;
   const legal=turn&&chosen.length>0&&(
