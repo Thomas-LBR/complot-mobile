@@ -1,11 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Modal, Platform, Share, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ARCADE as A, ArcadeGameId, arcadeGame, arcadeStyles as a, GAME_CATALOG } from '../game/arcade';
+import { ARCADE as A, ArcadeGameId, arcadeGame, arcadeStyles as a } from '../game/arcade';
 import { switchGroup } from '../game/groupSession';
 import { inviteOrigin } from '../game/inviteLinks';
-import { ArcadeButton, ArcadePanel } from './ArcadeUI';
+import { ArcadeButton } from './ArcadeUI';
 import Text from './Text';
 
 // Use the browser-compatible matrix encoder directly, without the terminal renderer.
@@ -62,12 +62,12 @@ function InviteQR({ url }: { url: string }) {
   );
 }
 
-export function InviteRoom({ gameId, code }: { gameId: ArcadeGameId; code: string }) {
+export function InviteRoom({ gameId, code }: { gameId?: ArcadeGameId; code: string }) {
   const [open, setOpen] = useState(false);
   const [feedback, setFeedback] = useState('');
-  const game = arcadeGame(gameId);
+  const game = gameId ? arcadeGame(gameId) : {accent:A.green};
   const origin = inviteOrigin();
-  const url = `${origin.replace(/\/$/, '')}${game.route}?mode=join&code=${encodeURIComponent(code)}`;
+  const url = `${origin.replace(/\/$/, '')}/salon?mode=join&code=${encodeURIComponent(code)}`;
   const share = async () => {
     try {
       if (Platform.OS === 'web') {
@@ -98,64 +98,28 @@ export function InviteRoom({ gameId, code }: { gameId: ArcadeGameId; code: strin
   );
 }
 
-export function NextGame({ gameId, code, players, host, disabled, onReplay }: {
+export function NextGame({ gameId, code, host, disabled, onReplay }: {
   gameId: ArcadeGameId; code: string; players: number; host: boolean; disabled: boolean; onReplay?: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const game = arcadeGame(gameId);
 
-  useEffect(() => {
-    if (!host) setOpen(false);
-  }, [host]);
-
-  async function choose(nextGame: ArcadeGameId) {
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState('');
+  async function back() {
     setBusy(true);
     setError('');
-    try {
-      await switchGroup(gameId, code, nextGame);
-      setOpen(false);
-    } catch (reason) {
-      setError(reason instanceof Error && !/timed out/.test(reason.message)
-        ? reason.message : 'Le serveur n’a pas confirmé le changement. Réessaie.');
-    } finally {
-      setBusy(false);
-    }
+    try { await switchGroup(gameId,code,'salon'); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Retour impossible. Réessaie.'); }
+    finally { setBusy(false); }
   }
-
-  if (!host && !onReplay) return null;
-
-  return (
-    <View style={onReplay ? s.next : undefined}>
-      {host ? (
-        <View style={a.row}>
-          {onReplay && <ArcadeButton label="REJOUER" compact color={game.accent} disabled={disabled || busy} onPress={onReplay}/>}
-          <ArcadeButton label="CHANGER DE JEU" compact secondary={!!onReplay} color={game.accent} disabled={disabled || busy} onPress={() => {
-            setError('');
-            setOpen(true);
-          }}/>
-        </View>
-      ) : <Text style={a.body}>L’hôte choisit la suite pour le groupe.</Text>}
-      <ArcadeDialog title="Changer de jeu" open={open} onClose={() => { if (!busy) setOpen(false); }}>
-        <Text style={a.body}>Le groupe de {players} rejoint ensemble le nouveau salon.</Text>
-        {!!error && <Text accessibilityLiveRegion="polite" style={a.error}>{error}</Text>}
-        {busy && <Text accessibilityLiveRegion="polite" style={a.body}>Ouverture du nouveau salon…</Text>}
-        {GAME_CATALOG.filter(item => item.id !== gameId).map(item => (
-          <ArcadePanel key={item.id}>
-            <ArcadeButton label={item.title} secondary compact color={item.accent}
-              disabled={disabled || busy || players > item.max} onPress={() => void choose(item.id)}/>
-            <Text style={a.body}>
-              {players > item.max ? `Limité à ${item.max} joueurs` : players < item.min
-                ? `Invitez encore ${item.min - players} joueur(s) avant de lancer` : `${item.min}–${item.max} joueurs`}
-            </Text>
-          </ArcadePanel>
-        ))}
-      </ArcadeDialog>
+  if (!host) return onReplay ? <Text style={a.body}>L’hôte choisit la suite pour le groupe.</Text> : null;
+  return <View style={onReplay ? s.next : undefined}>
+    <View style={a.row}>
+      {onReplay && <ArcadeButton label="REJOUER" compact color={arcadeGame(gameId).accent} disabled={disabled||busy} onPress={onReplay}/>}
+      <ArcadeButton label="RETOUR AU SALON" compact secondary disabled={disabled||busy} onPress={back}/>
     </View>
-  );
+    {!!error && <Text style={a.error}>{error}</Text>}
+  </View>;
 }
-
 const s = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: '#090A18DD', padding: 16, justifyContent: 'center' },
   dialog: { alignSelf: 'center', width: '100%', maxWidth: 480, maxHeight: '90%', backgroundColor: A.panel, borderWidth: 2, borderColor: A.line, padding: 16 },

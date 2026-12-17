@@ -1,128 +1,96 @@
-import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArcadeBackdrop, ArcadeButton, ArcadePanel } from '../components/ArcadeUI';
-import ArcadeEntry from '../components/ArcadeEntry';
-import ArcadeLobby from '../components/ArcadeLobby';
-import RoomControls from '../components/RoomControls';
-import SkinAvatar from '../components/SkinAvatar';
-import { PixelTitle } from '../components/PixelArt';
+import React,{useEffect,useRef,useState} from 'react';
+import {Animated,Platform,Pressable,View} from 'react-native';
+import MatchTable,{TableProps} from '../components/MatchTable';
+import {useArcade} from '../components/ArcadeUI';
 import Text from '../components/Text';
-import { arcadeStyles as a, ARCADE as A } from '../game/arcade';
-import { useSecretRoom } from '../game/undercover';
+import {arcadeStyles as a,ARCADE as A} from '../game/arcade';
 
-type Card = { id:number; rank:number; suit:number };
-type Player = { id:string; name:string; count:number; connected:boolean; skin:React.ComponentProps<typeof SkinAvatar>['skin'] };
-const ranks = ['3','4','5','6','7','8','9','10','V','D','R','A','2'];
-const suits = ['♠','♥','♣','♦'];
-const suitNames = ['pique','cœur','trèfle','carreau'];
-const accent = '#FFD36B';
-const rules = 'Vide ta main avant les autres. Ouvre avec une à quatre cartes de même valeur. Pour suivre, pose le même nombre de cartes et monte en valeur. Le 2 est la carte la plus forte. Si tous les autres passent, la dernière personne à avoir joué ouvre une nouvelle série. À la manche suivante, les deux premiers échangent leurs cartes les plus faibles contre les plus fortes des deux derniers.';
-
-function PlayingCard({card, selected=false, onPress}: {card:Card; selected?:boolean; onPress?:()=>void}) {
-  const ink = card.suit % 2 ? '#A22B4D' : '#1E1A36';
-  const face = <><Text style={[s.rank,{color:ink}]}>{ranks[card.rank]}</Text><Text style={[s.suit,{color:ink}]}>{suits[card.suit]}</Text></>;
-  return onPress
-    ? <Pressable accessibilityRole="button" accessibilityState={{selected}}
-        accessibilityLabel={ranks[card.rank]+' de '+suitNames[card.suit]} onPress={onPress}
-        style={[s.card,selected&&s.selected]}>{face}</Pressable>
-    : <View style={s.card}>{face}</View>;
+type Card={id:number;rank:number;suit:number};
+type Player={id:string;name:string;count:number;connected:boolean};
+type Cut={id:number;text:string;cards:Card[]};
+const ranks=['3','4','5','6','7','8','9','10','V','D','R','A','2'];
+const suits=['♠','♥','♣','♦'];
+const rules='Vide ta main avant les autres. Ouvre avec une à quatre cartes de même valeur. Suis avec autant de cartes, à valeur égale ou supérieure. Le 2 est le plus fort. Si tous les autres passent, le dernier à avoir joué ouvre une nouvelle série. À tout moment, complète quatre cartes consécutives de même valeur pour couper et reprendre la main. À la manche suivante, les deux premiers échangent leurs cartes les plus faibles contre les plus fortes des deux derniers.';
+function Board({state,busy,connected,send,width,height}:TableProps){
+ const {room:r,myId}=state, hand:Card[]=state.hand, players:Player[]=r.players;
+ const currentId=r.current;
+ const [picked,setPicked]=useState<number[]>([]);
+ const [notice,show]=useState<Cut|null>(null),last=useRef(r.cut?.id);
+ const motion=useRef(new Animated.Value(0)).current,{reduced}=useArcade();
+ useEffect(()=>setPicked([]),[currentId,r.round,r.cut?.id]);
+ useEffect(()=>{
+   if(!r.cut||last.current===r.cut.id)return;
+   last.current=r.cut.id;
+   show(r.cut);
+   motion.setValue(0);
+   Animated.timing(motion,{toValue:1,duration:reduced?0:430,useNativeDriver:Platform.OS!=='web'}).start();
+ },[r.cut,motion,reduced]);
+ useEffect(()=>{
+   if(!notice)return;
+   const timer=setTimeout(()=>show(null),1500);
+   return ()=>clearTimeout(timer);
+ },[notice]);
+ const pile=r.pile,run:Card[]=pile?.run||[],turn=r.current===myId,enabled=connected&&!busy;
+ const matching=hand.filter(c=>c.rank===run[0]?.rank);
+ const cut=matching.length>0&&matching.length+run.length===4;
+ const chosen=hand.filter(c=>picked.includes(c.id));
+ const legal=chosen.length>0&&(!pile||chosen.length===pile.cards.length&&chosen[0].rank>=run[0].rank);
+ const player=(id:string)=>players.find(p=>p.id===id)?.name;
+ function title(i:number){
+   return i===0?'Président':i===1?'Vice-président':i===players.length-2?'Secrétaire':i===players.length-1?'Trou du cul':'Citoyen';
+ }
+ const compact=height<340;
+ const columns=width>=690?Math.max(hand.length,1):Math.min(7,Math.max(hand.length,1));
+ const rows=Math.max(1,Math.ceil(hand.length/columns));
+ const cardW=Math.floor(Math.min(96,(width-4*(columns-1))/columns,(height*.43/rows-5)*.75));
+ function face(c:Card,w:number,held=false){
+   const selected=held&&picked.includes(c.id),highlight=held&&cut&&matching.includes(c);
+   const ink=c.suit%2?'#A22B4D':'#1E1A36';
+   return <Pressable key={c.id} accessibilityRole="button" accessibilityState={{selected}}
+    accessibilityLabel={ranks[c.rank]+' '+suits[c.suit]+(highlight?' · coupe':'')}
+    disabled={!held||!turn||!enabled}
+    onPress={()=>setPicked(selected?picked.filter(id=>id!==c.id):chosen[0]?.rank===c.rank?[...picked,c.id]:[c.id])}
+    style={{width:w,height:Math.round(w*1.3),alignItems:'center',justifyContent:'center',borderRadius:5,borderWidth:2,
+     borderColor:highlight?A.green:selected?A.gold:'#B69975',backgroundColor:selected?A.gold:highlight?A.green:'#F7EAD5',transform:[{translateY:selected?-5:0}]}}>
+    <Text style={{fontFamily:A.bold,fontSize:Math.floor(w*.5),color:ink}}>{ranks[c.rank]}</Text>
+    <Text style={{fontSize:Math.floor(w*.39),lineHeight:Math.floor(w*.46),color:ink}}>{suits[c.suit]}</Text>
+   </Pressable>;
+ }
+ function button(label:string,allowed:boolean,action:()=>void,color:string){
+   return <Pressable accessibilityRole="button" disabled={!enabled||!allowed} onPress={action} style={({pressed})=>({flex:1,maxWidth:260,height:42,alignItems:'center',justifyContent:'center',backgroundColor:color,opacity:!allowed||!enabled?.45:pressed?.75:1,borderBottomWidth:4,borderColor:'#0004'})}>
+     <Text style={[a.label,{color:A.bg}]}>{label}</Text>
+   </Pressable>;
+ }
+ const info=<Text numberOfLines={1} accessibilityLiveRegion="polite" style={[a.label,{color:A.green,textAlign:'center',lineHeight:21}]}>{notice?.text||(!pile?'Table libre':player(pile.playerId)+' · '+pile.cards.length+' × '+ranks[run[0].rank]+' · série '+run.length+'/4')}</Text>;
+ if(r.phase==='finished')return <View style={{flex:1}}>
+  <Text style={[a.label,{color:A.gold}]}>{notice?.text||(r.order.length?'Classement':'Manche interrompue')}</Text>
+  <View style={{flexDirection:'row',flexWrap:'wrap'}}>{r.order.map((id:string,i:number)=><Text key={id} style={[a.label,{width:compact?'50%':'100%',padding:6}]}>{i+1}. {player(id)} · {title(i)}</Text>)}</View>
+ </View>;
+ const pileW=Math.max(27,Math.min(82,Math.floor((height*.48-(compact?55:82))/1.3)));
+ return <View style={{flex:1,gap:5,justifyContent:'space-between'}} testID="president-table">
+  <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:3}}>
+   {players.map(p=><View key={p.id} style={{width:Math.floor(width/(width>=780?8:4))-4,backgroundColor:p.id===r.current?'#493956':A.panel,padding:4,flexDirection:'row'}}>
+    <Text numberOfLines={1} style={[a.label,{flex:1,color:p.id===r.current?A.gold:A.text,fontSize:12}]}>{p.id===r.current?'▶ ':''}{p.id===myId?'Toi':p.name}</Text>
+    <Text style={[a.label,{fontSize:12,color:A.blue}]}>{!p.connected?'…':!p.count?'✓':r.passed.includes(p.id)?'Passe':p.count}</Text>
+   </View>)}
+  </View>
+  <View style={{flex:1,justifyContent:'center',alignItems:'center',backgroundColor:A.panel}}>
+   <Text numberOfLines={1} style={[a.label,{color:A.gold}]}>{turn?'À toi de jouer':player(r.current)+' joue'}</Text>
+   {info}
+   <View style={{flexDirection:'row',gap:4}}>{run.map(c=>face(c,pileW))}</View>
+   {notice&&!reduced&&<Animated.View pointerEvents="none" style={{position:'absolute',flexDirection:'row',gap:4,opacity:motion.interpolate({inputRange:[0,1],outputRange:[1,0]}),transform:[{translateX:motion.interpolate({inputRange:[0,1],outputRange:[0,65]})},{rotate:'9deg'}]}}>
+    {notice.cards.map(c=>face(c,pileW))}
+   </Animated.View>}
+  </View>
+  <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:4,paddingTop:5}}>
+   {hand.map(c=>face(c,cardW,true))}
+   {!hand.length&&<Text style={a.label}>Tu as vidé ta main.</Text>}
+  </View>
+  <View style={{flexDirection:'row',justifyContent:'center',gap:5}}>
+    {cut&&button('Couper !',true,()=>send('cut',{cards:matching.map(c=>c.id)}),A.green)}
+    {turn&&button('POSER · '+chosen.length,legal,()=>send('play',{cards:chosen.map(c=>c.id)}),A.gold)}
+    {turn&&button('PASSER',!!pile,()=>send('pass'),A.violet)}
+  </View>
+ </View>;
 }
-
-export default function President() {
-  const game = useSecretRoom('president');
-  const [name,setName] = useState('');
-  const [code,setCode] = useState('');
-  const [join,setJoin] = useState(false);
-  const [help,setHelp] = useState(false);
-  const [picked,setPicked] = useState<number[]>([]);
-  const room = game.state?.room;
-  const myId = game.state?.myId;
-  const players:Player[] = room?.players ?? [];
-  const hand:Card[] = game.state?.hand ?? [];
-  const active = players.find(p => p.id === room?.current);
-  const pile = room?.pile as {playerId:string; cards:Card[]}|null|undefined;
-  const turn = room?.phase === 'playing' && room.current === myId;
-  const disabled = !game.connected || game.busy;
-  const chosen = hand.filter(card => picked.includes(card.id));
-  const canPlay = turn && !disabled && chosen.length > 0 &&
-    (!pile || chosen.length === pile.cards.length && chosen[0].rank > pile.cards[0].rank);
-  const send = (event:string,data:Record<string,unknown>={}) => game.send(event,data);
-
-  useEffect(() => { setPicked([]); }, [room?.code, room?.round, room?.current]);
-
-  function pick(card:Card) {
-    if (!turn || disabled) return;
-    if (picked.includes(card.id)) setPicked(picked.filter(id => id !== card.id));
-    else setPicked(chosen[0]?.rank === card.rank ? [...chosen.map(c => c.id),card.id] : [card.id]);
-  }
-  function title(index:number) {
-    if (index === 0) return 'Président';
-    if (index === 1) return 'Vice-président';
-    if (index === players.length - 2) return 'Secrétaire';
-    if (index === players.length - 1) return 'Trou du cul';
-    return 'Citoyen';
-  }
-
-  return <SafeAreaView style={a.page}><ArcadeBackdrop/>
-    <RoomControls gameId="president" code={room?.code} players={room?.players} hostId={room?.hostId}
-      myId={myId} connected={game.connected} busy={game.busy}
-      onLeave={()=>send('leave')} onRemove={id=>send('remove',{id})}
-      onRestart={room?.phase==='finished'?()=>send('rematch'):undefined}/>
-    <ScrollView contentContainerStyle={a.container} keyboardShouldPersistTaps="handled">
-      <View style={a.row}><View style={{flex:1,minWidth:160}}><PixelTitle text="PRESIDENT" color={accent} height={26}/></View>
-        <ArcadeButton label="RÈGLES" secondary compact onPress={()=>setHelp(!help)}/></View>
-      {help&&<ArcadePanel><Text style={a.body}>{rules}</Text></ArcadePanel>}
-      {!!game.error&&<Text style={a.error}>{game.error}</Text>}
-      {!room?<ArcadeEntry gameId="president" name={name} code={code} join={join}
-        onName={setName} onCode={setCode} onJoin={setJoin} connected={game.connected} busy={game.busy}
-        onSubmit={()=>send(join?'join':'create',{name,code})}/>:
-      room.phase==='waiting'?<ArcadeLobby gameId="president" code={room.code} players={room.players}
-        myId={myId} hostId={room.hostId} connected={game.connected} busy={game.busy}
-        onReady={()=>send('ready')} onStart={()=>send('start')} onSkin={skin=>send('skin',{skin})}>
-        <Text style={a.body}>4 à 8 joueurs · Videz votre main pour décrocher la présidence.</Text>
-      </ArcadeLobby>:<>
-        <ArcadePanel title={'MANCHE '+room.round}>
-          <Text style={a.heading} accessibilityLiveRegion="polite">
-            {room.phase==='finished' ? room.order.length ? 'Classement' : 'Manche interrompue'
-              : turn ? 'À toi de jouer' : active?.name+' joue'}
-          </Text>
-          {room.phase==='playing'&&<>
-            <Text style={a.body}>{pile
-              ? (players.find(p=>p.id===pile.playerId)?.name)+' · '+pile.cards.length+' × '+ranks[pile.cards[0].rank]
-              : 'Table libre · pose de une à quatre cartes de même valeur.'}</Text>
-            {!!pile&&<View style={a.row}>{pile.cards.map(card=><PlayingCard key={card.id} card={card}/>)}</View>}
-          </>}
-          {room.phase==='finished'&&room.order.map((id:string,index:number)=><Text key={id} style={[a.label,index===0&&{color:accent}]}>
-            {index+1}. {players.find(p=>p.id===id)?.name} · {title(index)}
-          </Text>)}
-        </ArcadePanel>
-        {room.phase==='playing'&&<ArcadePanel title={'TA MAIN · '+hand.length}>
-          <View style={s.hand}>{hand.map(card=><PlayingCard key={card.id} card={card} selected={picked.includes(card.id)}
-            onPress={turn&&!disabled?()=>pick(card):undefined}/>)}</View>
-          {!hand.length&&<Text style={a.body}>Tu as vidé ta main.</Text>}
-          {turn&&<View style={a.row}><ArcadeButton label={'POSER'+(chosen.length?' · '+chosen.length:'')} color={accent} disabled={!canPlay}
-            onPress={()=>send('play',{cards:chosen.map(c=>c.id)})}/>
-            <ArcadeButton label="PASSER" secondary disabled={disabled||!pile} onPress={()=>send('pass')}/></View>}
-        </ArcadePanel>}
-        <ArcadePanel title="JOUEURS">
-          <View style={a.row}>{players.map(p=><View key={p.id} style={[a.row,s.player,p.id===room.current&&{borderColor:accent}]}>
-            <SkinAvatar skin={p.skin} size={28}/><Text style={a.label}>{p.name}</Text>
-            <Text style={a.body}>{!p.connected?'Absent':room.order.includes(p.id)?'Classé':room.passed.includes(p.id)?'Passe':p.count+' cartes'}</Text>
-          </View>)}</View>
-        </ArcadePanel>
-        <ArcadePanel title="JOURNAL">{[...room.history].reverse().slice(0,8).map((entry:{id:number;text:string})=>
-          <Text key={entry.id} style={a.body}>{entry.text}</Text>)}</ArcadePanel>
-      </>}
-    </ScrollView>
-  </SafeAreaView>;
-}
-const s = StyleSheet.create({
-  hand:{flexDirection:'row',flexWrap:'wrap',gap:8},
-  card:{width:54,height:76,padding:5,alignItems:'center',justifyContent:'center',backgroundColor:'#F7EAD5',
-    borderWidth:2,borderBottomWidth:5,borderColor:'#9A7F69',borderRadius:5},
-  selected:{borderColor:'#A45119',backgroundColor:'#FFD36B'},
-  rank:{fontSize:24,fontWeight:'bold',fontFamily:A.mono},
-  suit:{fontSize:18,lineHeight:21},
-  player:{padding:8,borderWidth:1,borderColor:A.line},
-});
+export default function President(){return <MatchTable id="president" rules={rules} Board={Board}/>}

@@ -1,26 +1,52 @@
-import ScanRoom from '../components/ScanRoom';
-import SkinPicker from '../components/SkinPicker';
-import React,{useEffect,useRef,useState} from 'react';
-import {Animated,ScrollView,StyleSheet,View,Platform} from 'react-native';
-import {Redirect,router,useLocalSearchParams} from 'expo-router';
+import React from 'react';
+import {ScrollView,StyleSheet,View} from 'react-native';
+import {resumeRoute} from '../game/groupSession';
+import {Redirect,router,useLocalSearchParams,useFocusEffect} from 'expo-router';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import Text from '../components/Text';
-import InstallApp from '../components/InstallApp';
-import ArcadeCabinet from '../components/ArcadeCabinet';
+import SkinPicker from '../components/SkinPicker';
 import {PixelTitle} from '../components/PixelArt';
-import {ArcadeBackdrop,ArcadeButton,ArcadeSound,useArcade,useArcadeWidth} from '../components/ArcadeUI';
-import {ARCADE as A,GAME_CATALOG,arcadeStyles as a} from '../game/arcade';
+import {ArcadeBackdrop,ArcadeButton,ArcadeSound,useArcadeWidth} from '../components/ArcadeUI';
+import {ARCADE as A,arcadeStyles as a} from '../game/arcade';
+import ScanRoom from '../components/ScanRoom';
+import InstallApp from '../components/InstallApp';
 import {useEngine} from '../game/EngineContext';
-export default function Home(){const width=useArcadeWidth(),mobile=width<700,wide=width>=1100,e=useEngine(),params=useLocalSearchParams<{code?:string}>();const [selected,setSelected]=useState(0),[entering,setEntering]=useState(false),scroll=useRef<ScrollView>(null),pageScroll=useRef<ScrollView>(null),selectionY=useRef(0),timer=useRef<ReturnType<typeof setTimeout>|null>(null),fade=useRef(new Animated.Value(0)).current;const {reduced,beep}=useArcade();const game=GAME_CATALOG[selected],cabinetWidth=mobile?Math.min(280,width-74):wide?276:268;
- useEffect(()=>()=>{if(timer.current)clearTimeout(timer.current)},[]);
- const enter=(mode:'create'|'join')=>{if(entering)return;setEntering(true);beep('launch');Animated.timing(fade,{toValue:1,duration:reduced?0:180,useNativeDriver:Platform.OS!=='web'}).start();timer.current=setTimeout(()=>{router.push({pathname:game.route,params:{mode}});setEntering(false);fade.setValue(0)},reduced?0:220)};
- if(params.code)return <Redirect href={{pathname:'/complot',params:{code:String(params.code)}}}/>;
- return <SafeAreaView style={a.page}><ArcadeBackdrop/><ScrollView ref={pageScroll} contentContainerStyle={[s.content,{paddingHorizontal:mobile?16:30}]}><View style={s.top}><Text style={s.brand}>✦ LA TABLE DES AMIS</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:10,alignItems:'center'}}><SkinPicker/><ArcadeSound/></View></View><View style={s.hero}><View style={{gap:14,flex:1}}><Text style={a.eyebrow}>NEUF UNIVERS · UNE SEULE SALLE</Text><PixelTitle text="ARCADE" height={mobile?48:78} color={A.pink}/><View style={a.row}><Text style={s.subtitle}>Les meilleures parties commencent ici.</Text><Text style={s.live}>● FREE PLAY</Text></View></View>{!mobile&&<View style={s.heroAside}><Text style={s.credit}>CREDIT  ∞</Text><Text style={a.body}>Pas de compte. Pas de pièces.{ '\n' }Juste votre bande d’amis.</Text></View>}</View>
- <View style={a.row}><ScanRoom onManualJoin={()=>enter('join')}/>{e.room&&<ArcadeButton label={'REPRENDRE COMPLOT · '+e.room.code} onPress={()=>router.push(e.room?.phase==='waiting'?'/lobby':'/game')} secondary color={A.green}/>}</View>
- <View style={s.section}><Text style={a.eyebrow}>01 / CHOISISSEZ VOTRE BORNE</Text><Text style={s.hint}>{mobile?'GLISSEZ POUR EXPLORER →':'SÉLECTIONNEZ UNE BORNE'}</Text></View>
- {mobile?<ScrollView ref={scroll} horizontal showsHorizontalScrollIndicator={false} snapToInterval={cabinetWidth+18} decelerationRate="fast" contentContainerStyle={{gap:18,paddingTop:10,paddingRight:width-cabinetWidth-32}} onMomentumScrollEnd={ev=>setSelected(Math.min(GAME_CATALOG.length-1,Math.max(0,Math.round(ev.nativeEvent.contentOffset.x/(cabinetWidth+18)))))}>{GAME_CATALOG.map((g,i)=><ArcadeCabinet key={g.id} game={g} index={i} width={cabinetWidth} selected={i===selected} onSelect={()=>{setSelected(i);scroll.current?.scrollTo({x:i*(cabinetWidth+18),animated:!reduced})}}/>)}</ScrollView>:<View style={s.hall}>{GAME_CATALOG.map((g,i)=><ArcadeCabinet key={g.id} game={g} index={i} width={cabinetWidth} selected={i===selected} onSelect={()=>{setSelected(i);pageScroll.current?.scrollTo({y:Math.max(0,selectionY.current-24),animated:!reduced})}}/>)}</View>}
- <View style={s.dots}>{GAME_CATALOG.map((g,i)=><View key={g.id} style={{width:i===selected?24:6,height:6,backgroundColor:i===selected?g.accent:'#4A3C59'}}/>)}</View>
- <View onLayout={ev=>{selectionY.current=ev.nativeEvent.layout.y}} style={[s.selection,{borderColor:game.accent}]}><View style={{flex:1,minWidth:220,gap:12}}><Text style={[a.eyebrow,{color:game.accent}]}>BORNE {String(selected+1).padStart(2,'0')} · {game.genre}</Text><PixelTitle text={game.marquee} color={game.accent} height={25}/><Text accessibilityRole="header" style={s.pitch}>{game.pitch}</Text><Text style={a.body}>{game.description}</Text><Text style={s.hint}>{game.min}–{game.max} JOUEURS · SALON PRIVÉ</Text></View><View style={{gap:12,width:mobile?'100%':260}}><ArcadeButton label="CRÉER UN SALON  ▶" color={game.accent} disabled={entering} onPress={()=>enter('create')}/><ArcadeButton label="REJOINDRE AVEC UN CODE" secondary color={game.accent} disabled={entering} onPress={()=>enter('join')}/><Text style={[a.body,{fontSize:11,textAlign:'center'}]}>La partie se joue sur vos téléphones ou PC.</Text></View></View>
- <View style={s.footer}><Text style={a.eyebrow}>02 / INVITEZ VOTRE BANDE</Text><Text style={a.body}>Un salon, un code, tout le monde est là.{ '\n' }Choisissez vos options, passez « prêt » et lancez la partie.</Text></View><InstallApp/><Text style={s.end}>LA TABLE DES AMIS   /   PRESS PLAY TOGETHER</Text></ScrollView>{entering&&<Animated.View pointerEvents="auto" style={[StyleSheet.absoluteFill,s.transition,{opacity:fade}]}><PixelTitle text="LET'S PLAY" color={game.accent} height={34}/><Text style={a.body}>Connexion à la borne {game.title}…</Text></Animated.View>}</SafeAreaView>;
+export default function Home(){
+ const mobile=useArcadeWidth()<700,e=useEngine(),params=useLocalSearchParams<{code?:string}>();
+ const [resume,setResume]=React.useState<ReturnType<typeof resumeRoute>>();
+ useFocusEffect(React.useCallback(()=>{setResume(resumeRoute())},[]));
+ const enter=(mode:'create'|'join')=>router.push({pathname:'/salon',params:{mode}});
+ if(params.code)return <Redirect href={{pathname:'/salon',params:{mode:'join',code:String(params.code)}}}/>;
+ return <SafeAreaView style={a.page}><ArcadeBackdrop/><ScrollView contentContainerStyle={[s.content,{maxWidth:940,paddingHorizontal:18}]}>
+<View style={s.top}><Text style={s.brand}>✦ LA TABLE DES AMIS</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:10,alignItems:'center'}}><SkinPicker/><ArcadeSound/></View></View><View style={s.hero}><View style={{gap:14,flex:1}}><Text style={a.eyebrow}>NEUF UNIVERS · UNE SEULE SALLE</Text><PixelTitle text="ARCADE" height={mobile?48:78} color={A.pink}/><View style={a.row}><Text style={s.subtitle}>Les meilleures parties commencent ici.</Text><Text style={s.live}>● FREE PLAY</Text></View></View>{!mobile&&<View style={s.heroAside}><Text style={s.credit}>CREDIT  ∞</Text><Text style={a.body}>Pas de compte. Pas de pièces.{ '\n' }Juste votre bande d’amis.</Text></View>}</View>
+
+ <View style={[s.selection,{borderColor:A.violet}]}>
+   <View style={{flex:1,minWidth:210,gap:12}}>
+     <Text style={a.eyebrow}>01 / SALON MULTIJEUX</Text>
+     <Text style={s.pitch}>Un code pour toute la soirée.</Text>
+     <Text style={a.body}>Réunissez votre bande, puis choisissez un jeu ensemble. Changez de borne sans perdre le groupe.</Text>
+   </View>
+   <View style={{width:mobile?'100%':285,gap:12}}>
+    <ArcadeButton label="CRÉER UN SALON  ▶" onPress={()=>enter('create')} color={A.green}/>
+    <ArcadeButton label="REJOINDRE AVEC UN CODE" secondary color={A.blue} onPress={()=>enter('join')}/>
+    <ScanRoom onManualJoin={()=>enter('join')}/>
+   </View>
+ </View>
+ {resume&&!e.room&&<ArcadeButton label="REPRENDRE MON SALON" color={A.gold} secondary onPress={()=>router.push(resume)}/>}
+ {e.room&&<ArcadeButton label={'REPRENDRE COMPLOT · '+e.room.code} onPress={()=>router.push(e.room?.phase==='waiting'?'/lobby':'/game')} secondary color={A.green}/>}
+ <InstallApp/><Text style={s.end}>LA TABLE DES AMIS   /   PRESS PLAY TOGETHER</Text>
+ </ScrollView></SafeAreaView>;
 }
-const s=StyleSheet.create({content:{width:'100%',maxWidth:1240,alignSelf:'center',paddingTop:20,paddingBottom:40,gap:22},top:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:12,paddingBottom:16,borderBottomWidth:1,borderColor:A.line},brand:{fontFamily:A.bold,fontSize:12,letterSpacing:2,color:A.gold},hero:{flexDirection:'row',gap:32,paddingVertical:20,alignItems:'center'},subtitle:{fontSize:15,color:A.text,lineHeight:24},live:{fontFamily:A.mono,fontSize:10,color:A.green,borderWidth:1,borderColor:'#317165',padding:7},heroAside:{paddingLeft:25,borderLeftWidth:2,borderColor:A.line,gap:10},credit:{fontFamily:A.mono,fontSize:22,color:A.gold},section:{flexDirection:'row',justifyContent:'space-between',flexWrap:'wrap',gap:8},hint:{fontFamily:A.mono,fontSize:10,color:A.muted,letterSpacing:.5},hall:{flexDirection:'row',justifyContent:'center',flexWrap:'wrap',columnGap:36,rowGap:16,paddingTop:12},dots:{flexDirection:'row',justifyContent:'center',gap:8},selection:{backgroundColor:'#171426',padding:22,borderWidth:2,borderBottomWidth:6,flexDirection:'row',flexWrap:'wrap',gap:24,alignItems:'center'},pitch:{fontFamily:A.bold,fontSize:20,color:A.text,lineHeight:28},footer:{gap:10,paddingVertical:16},end:{fontFamily:A.mono,fontSize:9,color:A.muted,textAlign:'center',letterSpacing:1},transition:{backgroundColor:'#0A0919F5',alignItems:'center',justifyContent:'center',padding:36,gap:20}});
+const s=StyleSheet.create({
+  content:{width:'100%',maxWidth:1240,alignSelf:'center',paddingTop:20,paddingBottom:40,gap:22},
+  top:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:12,paddingBottom:16,borderBottomWidth:1,borderColor:A.line},
+  brand:{fontFamily:A.bold,fontSize:12,letterSpacing:2,color:A.gold},
+  hero:{flexDirection:'row',gap:32,paddingVertical:20,alignItems:'center'},
+  subtitle:{fontSize:15,color:A.text,lineHeight:24},
+  live:{fontFamily:A.mono,fontSize:10,color:A.green,borderWidth:1,borderColor:'#317165',padding:7},
+  heroAside:{paddingLeft:25,borderLeftWidth:2,borderColor:A.line,gap:10},
+  credit:{fontFamily:A.mono,fontSize:22,color:A.gold},
+  selection:{backgroundColor:'#171426',padding:22,borderWidth:2,borderBottomWidth:6,flexDirection:'row',flexWrap:'wrap',gap:24,alignItems:'center'},
+  pitch:{fontFamily:A.bold,fontSize:20,color:A.text,lineHeight:28},
+  end:{fontFamily:A.mono,fontSize:9,color:A.muted,textAlign:'center',letterSpacing:1}
+});

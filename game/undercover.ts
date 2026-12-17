@@ -1,11 +1,11 @@
 import { readRoomSession, registerRoomSocket, saveRoomSession } from './groupSession';
 import {trackPresence} from './presence';
-import {getSkin,Skin} from './skins';
+import {getSkin} from './skins';
 import {useEffect,useRef,useState} from 'react';
 import {io,Socket} from 'socket.io-client';
 import {SERVER_URL} from './setup';
 export type CNState=any;
-export function useSecretRoom(namespace:'shot'|'undercover'|'skyjo'|'president'){
+export function useSecretRoom(namespace:'salon'|'shot'|'undercover'|'skyjo'|'president'){
 
 
 

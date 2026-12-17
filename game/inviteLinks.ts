@@ -15,8 +15,8 @@ export function readRoomInvite(value: string) {
     if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
     if (url.username || url.password) return null;
     if (url.origin !== new URL(publicOrigin).origin && url.origin !== inviteOrigin()) return null;
-    const pathname = url.pathname.replace(/\/$/, '') || '/complot';
-    const game = GAME_CATALOG.find(item => item.route === pathname);
+    const pathname = url.pathname.replace(/\/$/, '') || '/salon';
+    const game = pathname === "/salon" ? {route:"/salon" as const} : GAME_CATALOG.find(item => item.route === pathname);
     const code = url.searchParams.get('code')?.toUpperCase();
     if (!game || !code || !/^[A-Z0-9]{5}$/.test(code)) return null;
     return { pathname: game.route, params: { mode: 'join', code } };
