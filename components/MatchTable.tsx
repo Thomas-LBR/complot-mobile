@@ -27,7 +27,7 @@ export default function MatchTable({id,rules,Board}:{
    </Pressable>
  </View>;
  return <SafeAreaView style={a.page}><ArcadeBackdrop/>
- <RoomControls gameId={id} code={r?.code} players={r?.players} hostId={r?.hostId} myId={myId}
+ <RoomControls phase={r?.phase} gameId={id} code={r?.code} players={r?.players} hostId={r?.hostId} myId={myId}
  connected={e.connected} busy={e.busy} onLeave={()=>send('leave')} onRemove={id=>send('remove',{id})}
  onRestart={r?.phase==='finished'&&id!=='president'?()=>send('rematch'):undefined}/>
  <ArcadeDialog title={game.title} open={help} onClose={()=>setHelp(false)}>

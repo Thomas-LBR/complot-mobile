@@ -64,8 +64,16 @@ export function registerRoomSocket(game: RoomId, socket: Socket, reset: () => vo
 }
 
 export async function switchGroup(game: RoomId, code: string, nextGame: RoomId) {
+  return moveGroup(game, { code, game: nextGame });
+}
+
+export async function endMatch(game: ArcadeGameId, code: string) {
+  return moveGroup(game, { code, game: 'salon', endMatch: true });
+}
+
+async function moveGroup(game: RoomId, request: {code: string; game: RoomId; endMatch?: true}) {
   const socket = sockets[game];
   if (!socket?.connected) throw new Error('Connexion au serveur en cours.');
-  const result = await socket.timeout(8000).emitWithAck('switchGame', { code, game: nextGame });
+  const result = await socket.timeout(8000).emitWithAck('switchGame', request);
   if (!result?.ok) throw new Error(result?.error || 'Le changement de jeu a échoué.');
 }

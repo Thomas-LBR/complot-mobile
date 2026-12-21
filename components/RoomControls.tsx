@@ -1,20 +1,59 @@
-import { ArcadeGameId } from '../game/arcade';
-import { NextGame } from './RoomParty';
+import { ArcadeDialog, NextGame } from './RoomParty';
+import { ArcadeButton } from './ArcadeUI';
+import { ARCADE as A, arcadeStyles as a, ArcadeGameId } from '../game/arcade';
+import { endMatch } from '../game/groupSession';
 import SkinAvatar from './SkinAvatar';
 import {Skin} from '../game/skins';
 import React,{useEffect,useState} from 'react';
-import {Pressable,StyleSheet,View} from 'react-native';
+import {Pressable,StyleSheet,useWindowDimensions,View} from 'react-native';
 import {router} from 'expo-router';
 import Text from './Text';
 import {Sheet} from './BangSheet';
 import {sansBold} from '../game/theme';
 type Player={skin?:Skin;id:string;name?:string;username?:string;connected:boolean};
-export default function RoomControls({gameId,code,players=[],hostId,myId,connected,busy,onLeave,onRemove,onRestart,continues=false}:{gameId?:ArcadeGameId;code?:string;players?:Player[];hostId?:string;myId?:string|null;connected:boolean;busy?:boolean;onLeave:()=>void;onRemove:(id:string)=>void;onRestart?:()=>void;continues?:boolean}){
+export function EndMatchButton({gameId,code,connected}:{gameId:ArcadeGameId;code:string;connected:boolean}) {
+ const [confirm,setConfirm]=useState(false),[sending,setSending]=useState(false),[error,setError]=useState('');
+ const cancel=()=>{if(!sending){setConfirm(false);setError('');}};
+ async function stop(){
+   if(sending||!connected)return;
+   setSending(true);
+   setError('');
+   try {
+     await endMatch(gameId,code);
+     setConfirm(false);
+   } catch(e) {
+     setError(e instanceof Error && e.message!=='operation has timed out' ? e.message : 'Le serveur ne répond pas. Réessaie.');
+   } finally {setSending(false);}
+ }
+ return <>
+   <Pressable accessibilityRole="button" accessibilityLabel="Arrêter la partie" onPress={()=>setConfirm(true)}
+     style={({pressed})=>[s.button,{alignSelf:'center',paddingHorizontal:10,backgroundColor:'#60253E',borderColor:A.red},pressed&&{transform:[{translateY:2}]}]}>
+     <Text style={s.buttonText}>Arrêter</Text>
+   </Pressable>
+   {confirm&&<ArcadeDialog title="Arrêter la partie ?" open onClose={cancel}>
+     <Text style={[a.body,{color:A.text}]}>Tout le groupe retourne au salon {code} avec les mêmes pseudos et skins. La partie en cours sera perdue.</Text>
+     {(!connected||!!error)&&<Text accessibilityRole="alert" style={a.error}>{connected?error:'Reconnexion en cours…'}</Text>}
+     <ArcadeButton color={A.red} label={sending?'RETOUR EN COURS…':'ARRÊTER ET RETOURNER AU SALON'} disabled={sending||!connected} onPress={stop}/>
+     <ArcadeButton secondary label="CONTINUER LA PARTIE" disabled={sending} onPress={cancel}/>
+   </ArcadeDialog>}
+ </>;
+}
+
+export default function RoomControls({gameId,phase,code,players=[],hostId,myId,connected,busy,onLeave,onRemove,onRestart,continues=false}:{gameId?:ArcadeGameId;phase?:string;code?:string;players?:Player[];hostId?:string;myId?:string|null;connected:boolean;busy?:boolean;onLeave:()=>void;onRemove:(id:string)=>void;onRestart?:()=>void;continues?:boolean}){
  const [open,setOpen]=useState(false),[remove,setRemove]=useState<string|null>(null),[leave,setLeave]=useState(false),[leaving,setLeaving]=useState(false);
  useEffect(()=>{if(!code){setOpen(false);setRemove(null);if(leaving){setLeaving(false);router.replace('/')}}},[code,leaving]);
  const target=players.find(p=>p.id===remove),host=hostId===myId;
- const button=(label:string,action:()=>void,disabled=false,danger=false)=><Pressable accessibilityRole="button" disabled={disabled} onPress={action} style={({pressed})=>[s.button,danger&&{backgroundColor:'#65303F'},disabled&&{opacity:.4},pressed&&{transform:[{translateY:2}]}]}><Text style={s.buttonText}>{label}</Text></Pressable>;
- return <><View style={s.bar}>{button('⌂ Accueil',()=>code?setLeave(true):router.replace('/'))}{code&&button('Joueurs · '+players.length,()=>setOpen(true))}{code&&<SkinAvatar skin={players.find(p=>p.id===myId)?.skin} size={32}/>} {code&&<Text style={s.code}>{code}</Text>}</View>
+ const canStop=!!myId&&host&&(phase==='playing'||phase==='drafting');
+ const {width}=useWindowDimensions();
+ const compact=width<440&&canStop;
+ const button=(label:string,action:()=>void,disabled=false,danger=false)=><Pressable accessibilityRole="button" disabled={disabled} onPress={action} style={({pressed})=>[s.button,compact&&{paddingHorizontal:7},danger&&{backgroundColor:'#65303F'},disabled&&{opacity:.4},pressed&&{transform:[{translateY:2}]}]}><Text style={s.buttonText}>{label}</Text></Pressable>;
+ return <><View style={[s.bar,compact&&{gap:5,paddingHorizontal:6}]}>
+   {button('⌂ Accueil',()=>code?setLeave(true):router.replace('/'))}
+   {code&&button('Joueurs · '+players.length,()=>setOpen(true))}
+   {canStop&&gameId&&code&&<EndMatchButton key={code} gameId={gameId} code={code} connected={connected}/>}
+   {code&&(!compact||width>=360)&&<SkinAvatar skin={players.find(p=>p.id===myId)?.skin} size={32}/>}
+   {code&&<Text style={[s.code,compact&&{letterSpacing:1}]}>{code}</Text>}
+ </View>
  {gameId&&code&&onRestart&&<NextGame gameId={gameId} code={code} players={players.length} host={host} disabled={!connected||!!busy} onReplay={onRestart}/>}
  <Sheet visible={open} onClose={()=>{setOpen(false);setRemove(null)}} title="Joueurs du salon" subtitle="L’hôte peut retirer un joueur connecté ou déconnecté, même pendant une pause."><View style={{gap:14}}>{target?<><Text style={s.body}>Retirer {target.name||target.username} ? {continues?'Ce retrait compte comme un abandon.':'Si une manche est en cours, elle sera interrompue ; vous pourrez rejouer dans cette salle.'}</Text>{button('Confirmer le retrait',()=>{onRemove(target.id);setRemove(null)},!connected||busy,true)}{button('Annuler',()=>setRemove(null))}</>:players.map(p=><View key={p.id} style={s.player}><SkinAvatar skin={p.skin}/><View style={{flex:1}}><Text style={s.name}>{p.name||p.username}{p.id===myId?' · vous':''}</Text><Text style={s.body}>{p.connected?'En ligne':'Déconnecté'}{p.id===hostId?' · hôte':''}</Text></View>{host&&p.id!==myId&&button('Retirer',()=>setRemove(p.id),!connected||busy,true)}</View>)}</View></Sheet>
  <Sheet visible={leave} onClose={()=>setLeave(false)} title="Revenir à l’accueil ?" subtitle={code?'Vous quitterez votre salle. En cours de jeu, cela compte comme un abandon ou interrompt la manche selon le jeu.':undefined}><View style={{gap:12}}>{button('Quitter la salle',()=>{setLeaving(true);setLeave(false);onLeave()},!connected||busy,true)}{button('Rester dans la salle',()=>setLeave(false))}</View></Sheet></>;

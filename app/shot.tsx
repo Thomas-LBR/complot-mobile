@@ -29,7 +29,7 @@ export default function Shot() {
     <ArcadeButton label={label} color={accent} secondary={secondary} disabled={disabled} onPress={()=>game.send(event,data)}/>;
 
   return <SafeAreaView style={a.page}><ArcadeBackdrop/>
-    <RoomControls gameId="shot" code={r?.code} players={r?.players} hostId={r?.hostId} myId={myId} connected={game.connected} busy={game.busy}
+    <RoomControls phase={r?.phase} gameId="shot" code={r?.code} players={r?.players} hostId={r?.hostId} myId={myId} connected={game.connected} busy={game.busy}
       onLeave={()=>game.send('leave')} onRemove={id=>game.send('remove',{id})} onRestart={r?.phase==='finished'?()=>game.send('rematch'):undefined}/>
     <ScrollView contentContainerStyle={a.container} keyboardShouldPersistTaps="handled">
       <View style={[a.row,{justifyContent:'space-between'}]}><Text style={a.heading}>À qui le shot ?</Text>
