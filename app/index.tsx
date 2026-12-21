@@ -7,7 +7,7 @@ import Text from '../components/Text';
 import SkinPicker from '../components/SkinPicker';
 import {PixelTitle} from '../components/PixelArt';
 import {ArcadeBackdrop,ArcadeButton,ArcadeSound,useArcadeWidth} from '../components/ArcadeUI';
-import {ARCADE as A,arcadeStyles as a} from '../game/arcade';
+import {ARCADE as A,arcadeStyles as a,GAME_CATALOG} from '../game/arcade';
 import ScanRoom from '../components/ScanRoom';
 import InstallApp from '../components/InstallApp';
 import {useEngine} from '../game/EngineContext';
@@ -18,7 +18,7 @@ export default function Home(){
  const enter=(mode:'create'|'join')=>router.push({pathname:'/salon',params:{mode}});
  if(params.code)return <Redirect href={{pathname:'/salon',params:{mode:'join',code:String(params.code)}}}/>;
  return <SafeAreaView style={a.page}><ArcadeBackdrop/><ScrollView contentContainerStyle={[s.content,{maxWidth:940,paddingHorizontal:18}]}>
-<View style={s.top}><Text style={s.brand}>✦ LA TABLE DES AMIS</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:10,alignItems:'center'}}><SkinPicker/><ArcadeSound/></View></View><View style={s.hero}><View style={{gap:14,flex:1}}><Text style={a.eyebrow}>NEUF UNIVERS · UNE SEULE SALLE</Text><PixelTitle text="ARCADE" height={mobile?48:78} color={A.pink}/><View style={a.row}><Text style={s.subtitle}>Les meilleures parties commencent ici.</Text><Text style={s.live}>● FREE PLAY</Text></View></View>{!mobile&&<View style={s.heroAside}><Text style={s.credit}>CREDIT  ∞</Text><Text style={a.body}>Pas de compte. Pas de pièces.{ '\n' }Juste votre bande d’amis.</Text></View>}</View>
+<View style={s.top}><Text style={s.brand}>✦ LA TABLE DES AMIS</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:10,alignItems:'center'}}><SkinPicker/><ArcadeSound/></View></View><View style={s.hero}><View style={{gap:14,flex:1}}><Text style={a.eyebrow}>{GAME_CATALOG.length} UNIVERS · UNE SEULE SALLE</Text><PixelTitle text="ARCADE" height={mobile?48:78} color={A.pink}/><View style={a.row}><Text style={s.subtitle}>Les meilleures parties commencent ici.</Text><Text style={s.live}>● FREE PLAY</Text></View></View>{!mobile&&<View style={s.heroAside}><Text style={s.credit}>CREDIT  ∞</Text><Text style={a.body}>Pas de compte. Pas de pièces.{ '\n' }Juste votre bande d’amis.</Text></View>}</View>
 
  <View style={[s.selection,{borderColor:A.violet}]}>
    <View style={{flex:1,minWidth:210,gap:12}}>

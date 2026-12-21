@@ -7,7 +7,17 @@ const glyphs:Record<string,string>={A:'01110100011000111111100011000110001',B:'1
 export function PixelTitle({text,color='#FFF0D5',height=28}:{text:string;color?:string;height?:number}){const word=text.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');return <View accessible accessibilityRole="header" accessibilityLabel={text} style={{height,width:'100%'}}><Svg accessible={false} width="100%" height="100%" viewBox={`0 0 ${Math.max(1,word.length*6-1)} 7`} preserveAspectRatio="xMinYMid meet">{[...word].flatMap((c,i)=>[...(glyphs[c]||'')].map((v,j)=>v==='1'?<Rect key={i+'-'+j} x={i*6+j%5} y={Math.floor(j/5)} width={1} height={1} fill={color}/>:null))}</Svg></View>}
 export function PixelAvatar({seed,color,size=44}:{seed:string;color:string;size?:number}){let n=0;for(const c of seed)n=(n*31+c.charCodeAt(0))>>>0;return <Svg accessible={false} width={size} height={size} viewBox="0 0 12 12"><Rect width={12} height={12} fill="#101127"/><Path d="M3 2H9V3H10V9H9V10H3V9H2V3H3Z" fill={color}/><Rect x={3} y={2} width={6} height={2} fill={n%2?'#554274':'#24243B'}/><Rect x={4} y={5} width={1} height={2} fill="#121124"/><Rect x={7} y={5} width={1} height={2} fill="#121124"/><Rect x={5} y={8} width={2} height={1} fill="#121124"/><Rect x={3} y={10} width={6} height={2} fill={color}/></Svg>}
 export default function PixelArt({game,accent}:{game:ArcadeGameId;accent:string}){return <Svg accessible={false} width="100%" height="100%" viewBox="0 0 160 112" preserveAspectRatio="xMidYMid slice"><Rect width={160} height={112} fill="#111329"/>{Array.from({length:18},(_,i)=><Rect key={i} x={(i*37+7)%157} y={(i*19+5)%75} width={i%3===0?2:1} height={i%3===0?2:1} fill={i%2?accent:'#FFFFFF'} opacity={.45}/>)}
-{game==='president'?<>
+{game==='tarot'?<>
+ <Rect x={0} y={65} width={160} height={47} fill="#482744"/>
+ <Path d="M0 64L34 38L59 63L111 39L160 65V83H0Z" fill="#75405A"/>
+ {[-1,0,1].map(i=><G key={i} transform={'translate('+(80+33*i)+' '+(i?58:47)+') rotate('+(i*19)+')'}>
+  <Rect x={-23} y={-34} width={46} height={68} rx={3} fill={i?accent:'#FFE4AB'}/>
+  <Rect x={-20} y={-31} width={40} height={62} fill={i?'#422448':'#251E41'}/>
+  <Path d="M0 -24L17 0L0 24L-17 0Z" stroke={accent} fill="none" strokeWidth={2}/>
+  <Path d="M-16 0L-6 -8H6L16 0L6 8H-6Z" fill="#FFCF97"/>
+  <Circle cx={0} cy={0} r={6} fill="#492853"/><Rect x={-2} y={-3} width={4} height={5} fill="#FFF2DE"/>
+ </G>)}
+ </>:game==='president'?<>
  <Rect x={22} y={45} width={34} height={48} rx={3} fill="#71577C"/><Rect x={104} y={45} width={34} height={48} rx={3} fill="#71577C"/>
  <Rect x={53} y={31} width={54} height={68} rx={4} fill="#F7EAD5"/>
  <Path d="M37 24V10L56 20L80 4L104 20L123 10V24Z" fill={accent}/>

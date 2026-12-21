@@ -12,7 +12,7 @@ import {useSecretRoom} from '../game/undercover';
 
 export type TableProps = ReturnType<typeof useSecretRoom> & {width:number;height:number};
 export default function MatchTable({id,rules,Board}:{
-  id:'skyjo'|'president';rules:string;Board:React.ComponentType<TableProps>
+  id:'skyjo'|'president'|'tarot';rules:string;Board:React.ComponentType<TableProps>
 }){
  const e=useSecretRoom(id), r=e.state?.room, myId=e.state?.myId, game=arcadeGame(id);
  const [name,setName]=useState(''),[code,setCode]=useState(''),[join,setJoin]=useState(false),[help,setHelp]=useState(false);
@@ -21,7 +21,7 @@ export default function MatchTable({id,rules,Board}:{
  const table=r&&r.phase!=='waiting';
  const history=(r?.history||[]).slice().reverse();
  const header=<View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
-   <Text style={[table?a.label:a.heading,{color:game.accent}]}>{game.title.toUpperCase()}{table?'   /   M'+r.round:''}</Text>
+   <Text style={[table?a.label:a.heading,{color:game.accent}]}>{game.title.toUpperCase()}{table?(id==='tarot'?' · D':'   /   M')+r.round:''}</Text>
    <Pressable accessibilityRole="button" onPress={()=>setHelp(true)} style={{padding:9}}>
     <Text style={a.label}>{table?(id==='president'?'Historique · ':'Journal · '):''}Règles ↗</Text>
    </Pressable>
