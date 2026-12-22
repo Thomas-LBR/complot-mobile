@@ -39,15 +39,21 @@ export function useBangEffects(room: BangState['room'] | undefined, connected: b
   return { event, progress, reduced: reduced.current };
 }
 
-export function BangActionToast({ event, players }: { event: BangVisual | null; players: BangState['room']['players'] }) {
+export function BangActionToast({ event, players, inline=false }: { inline?:boolean; event: BangVisual | null; players: BangState['room']['players'] }) {
   if (!event) return null;
   const { label, color } = visualPresentation(event);
   const actor = players.find(p => p.id === event.actorId)?.name;
   const target = players.find(p => p.id === event.targetId)?.name;
+  const who = actor && target && actor !== target ? actor+' → '+target : target || actor || 'La table';
+  if(inline)return <View pointerEvents="none" style={{backgroundColor:'#30251E',height:22,borderRadius:6,alignItems:'center',justifyContent:'center',paddingHorizontal:6}}>
+    <Text numberOfLines={1} accessibilityLiveRegion="polite" style={{color:'#FFF2CF',fontFamily:sansBold,fontSize:12}}>
+      <Text style={{color,fontFamily:sansBold,fontSize:12}}>{label}</Text> · {who}
+    </Text>
+  </View>;
   return <View pointerEvents="none" style={styles.toast}>
     <View style={[styles.message, { borderColor: color }]} accessibilityLiveRegion="polite">
       <Text style={{ color, fontFamily: sansBold, fontSize: 18 }}>{label}</Text>
-      <Text style={{ color: '#FFF2CF', fontSize: 13 }}>{actor && target && actor !== target ? `${actor} → ${target}` : target || actor || 'La table'}</Text>
+      <Text style={{ color: '#FFF2CF', fontSize: 13 }}>{who}</Text>
     </View>
   </View>;
 }

@@ -1,3 +1,4 @@
+import {Chip,Pocket,p as play} from '../components/PlayTools';
 import SkinAvatar from '../components/SkinAvatar';
 import ArcadeLobby from '../components/ArcadeLobby';
 import ArcadeEntry from '../components/ArcadeEntry';
@@ -5,9 +6,9 @@ import {ArcadeBackdrop,ArcadeButton} from '../components/ArcadeUI';
 import {arcadeStyles as arcade} from '../game/arcade';
 import RoomControls from '../components/RoomControls';
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { Animated, Platform, Pressable, ScrollView, StyleSheet,  View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import Text from '../components/Text';
 import TimebombArt from '../components/TimebombArt';
@@ -18,8 +19,9 @@ import { sansBold, serif } from '../game/theme';
 function Button({label,onPress,disabled=false,secondary=false}:{label:string;onPress:()=>void;disabled?:boolean;secondary?:boolean}){return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} disabled={disabled} style={({pressed})=>[s.button,{backgroundColor:secondary?'#CEE0DC':'#F4D068',opacity:disabled?.4:pressed?.8:1,transform:[{translateY:pressed?2:0}]}]}><Text style={s.buttonText}>{label}</Text></Pressable>;}
 function Reveal({type,number}:{type:Cable;number:number}){const fade=useRef(new Animated.Value(0)).current;useEffect(()=>{fade.setValue(0);Animated.timing(fade,{toValue:1,duration:300,useNativeDriver:true}).start();},[number,fade]);return <Animated.View style={{opacity:fade,transform:[{scale:fade.interpolate({inputRange:[0,1],outputRange:[.88,1]})}],flexDirection:'row',alignItems:'center',gap:10}}><TimebombArt size={54} kind={type==='safe'?'pliers':'bomb'} color={CABLES[type].color}/><Text style={{fontFamily:sansBold,color:CABLES[type].color,fontSize:18}}>{CABLES[type].label}</Text></Animated.View>;}
 export default function Timebomb(){
+ const {height}=useWindowDimensions(),flat=height<510;
  const e=useTimebomb(),params=useLocalSearchParams<{code?:string}>(),wide=useWindowDimensions().width>=900;
- const [name,setName]=useState(''),[code,setCode]=useState(''),[join,setJoin]=useState(false),[privateVisible,setPrivateVisible]=useState(false),[rules,setRules]=useState(false),[quit,setQuit]=useState(false),[abort,setAbort]=useState(false),[notice,setNotice]=useState(''),[selection,setSelection]=useState<{targetId:string;cardId:string}|null>(null);
+ const [name,setName]=useState(''),[code,setCode]=useState(''),[join,setJoin]=useState(false),[privateVisible,setPrivateVisible]=useState(false),[rules,setRules]=useState(false),[quit,setQuit]=useState(false),[abort,setAbort]=useState(false),[selection,setSelection]=useState<{targetId:string;cardId:string}|null>(null);
  const r=e.state?.room,me=r?.players.find(p=>p.id===e.state?.myId),active=r?.players.find(p=>p.id===r.activeId),pending=r?.pending,chooser=r?.players.find(p=>p.id===pending?.actorId),target=r?.players.find(p=>p.id===selection?.targetId),host=me?.id===r?.hostId;
  const blocked=!e.connected||e.busy||!!r?.paused,canCut=r?.phase==='playing'&&r.activeId===me?.id&&!pending&&!blocked;
  const found=r?.revealed.filter(c=>c.type==='safe').length||0,last=r?.revealed.at(-1);
@@ -27,11 +29,44 @@ export default function Timebomb(){
  useEffect(()=>{setSelection(null);},[r?.round,r?.cuts,r?.activeId,r?.phase]);
  useEffect(()=>{setPrivateVisible(false);},[r?.round]);
  const send=(event:string,data:object={})=>{setSelection(null);e.send(event,data);};
- const invite=async()=>{const url=Platform.OS==='web'?window.location.origin+'/timebomb?code='+r?.code:'Code : '+r?.code;try{if(Platform.OS==='web'&&navigator.clipboard){await navigator.clipboard.writeText(url);setNotice('Invitation copiée.');}else setNotice(url);}catch{setNotice(url);}};
- return <SafeAreaView style={[s.page,(!r||r.phase==='waiting')&&arcade.page]}>{(!r||r.phase==='waiting')?<ArcadeBackdrop/>:<LinearGradient colors={['#183D49','#0D202A']} style={StyleSheet.absoluteFill}/>}<RoomControls phase={r?.phase} gameId="timebomb" onRestart={r?.phase==='finished'?()=>e.send('lobby'):undefined} code={r?.code} players={r?.players} hostId={r?.hostId} myId={e.state?.myId} connected={e.connected} busy={e.busy} onLeave={()=>e.send('leave')} onRemove={id=>e.send('remove',{id})} /><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.container,{padding:wide?28:14}]}>
+
+ return <SafeAreaView style={[s.page,(!r||r.phase==='waiting')&&arcade.page]}>{(!r||r.phase==='waiting')?<ArcadeBackdrop/>:<LinearGradient colors={['#183D49','#0D202A']} style={StyleSheet.absoluteFill}/>}<RoomControls error={e.error} match={r} phase={r?.phase} gameId="timebomb" onRestart={r?.phase==='finished'?()=>e.send('lobby'):undefined} code={r?.code} players={r?.players} hostId={r?.hostId} myId={e.state?.myId} connected={e.connected} busy={e.busy} onLeave={()=>e.send('leave')} onRemove={id=>e.send('remove',{id})} />{r?.phase==='playing'?<View testID="bomb-table" style={[play.stage,{flexDirection:flat?'row':'column'}]}>
+    <View style={{gap:7,width:flat?'39%':'100%',justifyContent:'center'}}>
+      <Text style={play.title}>{pending?chooser?.name+' choisit une bombe':active?.name+' a la pince'}</Text>
+      <Text style={play.small}>M{r.round}/4 · Coupes {r.cuts}/{r.limit} · Désamorcés {found}/{r.players.length}</Text>
+      <View style={play.row}>{r.colors.map(color=><View key={color} style={{alignItems:'center',gap:2}}>
+        <TimebombArt kind="bomb" size={flat?23:34} color={CABLES[color].color}/>
+        <Text style={[play.small,{color:CABLES[color].color}]}>{r.protected.includes(color)?'✓ ':''}{r.revealed.filter(c=>c.type===color).length}/{r.mode==='evolution'&&color==='green'?3:4}</Text>
+      </View>)}</View>
+      {last&&<Text style={play.small}>Dernière coupe · {CABLES[last.type].label}</Text>}
+      <View style={play.wrap}>
+        <Chip label="Dossier" onPress={()=>setPrivateVisible(true)}/>
+        <Pocket label="Bombes">    <View style={[s.panel,{gap:14}]}><Text style={s.kicker}>LES BOMBES AU CENTRE DE LA TABLE</Text><View style={[s.row,{justifyContent:'center'}]}>{r.colors.map(color=>{const n=r.revealed.filter(c=>c.type===color).length,protectedBomb=r.protected.includes(color),threshold=r.mode==='evolution'&&color==='green'?3:4;return <View key={color} style={[s.bomb,{borderColor:CABLES[color].color}]}><TimebombArt size={64} color={CABLES[color].color}/><Text style={{fontFamily:sansBold,color:CABLES[color].color}}>{CABLES[color].symbol} {CABLES[color].label}</Text><Text style={s.body}>{n} / {threshold}</Text><Text style={{color:protectedBomb?'#7DE2C0':'#A8C0C7',fontSize:10}}>{protectedBomb?'✓ PROTÉGÉE':'NON PROTÉGÉE'}</Text></View>;})}</View>{last&&<View style={s.reveal}><Text style={s.kicker}>DERNIÈRE COUPURE · {r.players.find(p=>p.id===last.actorId)?.name} → {r.players.find(p=>p.id===last.targetId)?.name}</Text><Reveal type={last.type} number={last.number}/></View>}</View></Pocket>
+        <Chip label="Règles" onPress={()=>setRules(true)}/>
+      </View>
+      {r.forcedId&&<Text style={play.small}>Cible imposée · {r.players.find(p=>p.id===r.forcedId)?.name}</Text>}
+    </View>
+    {pending?<View style={play.panel}>
+      <Text style={play.title}>{pending.type==='protect'?'Protéger':'Retirer une protection'}</Text>
+      <View style={play.wrap}>{pending.options.map(color=><Chip key={color} color={CABLES[color].color} active label={CABLES[color].label} disabled={blocked||pending.actorId!==me?.id} onPress={()=>send('choose',{color})}/>)}</View>
+    </View>:<View style={{flex:1,gap:4,justifyContent:'center'}}>
+      {r.players.map(p=>{
+        const allowed=!!canCut&&(r.forcedId?p.id===r.forcedId:p.id!==me?.id);
+        return <View key={p.id} style={[play.row,{flex:1,maxHeight:90,backgroundColor:'#183744',padding:3,borderRadius:6,borderWidth:1,borderColor:p.id===r.activeId?'#F4D068':'#456774'}]}>
+          <SkinAvatar skin={p.skin} size={flat?23:29}/><Text numberOfLines={2} style={[play.small,{flex:1}]}>{p.id===r.activeId?'✂ ':''}{p.name}{!p.connected?' · absent':''}</Text>
+          {p.cards.map((c,i)=><Pressable key={c.id} accessibilityRole="button" accessibilityLabel={'Couper le câble '+(i+1)+' de '+p.name}
+            disabled={!allowed} onPress={()=>setSelection({targetId:p.id,cardId:c.id})}
+            style={{width:'12%',height:'100%',maxHeight:65,alignItems:'center',justifyContent:'center',backgroundColor:allowed?'#F4D068':'#2B5262',borderRadius:5}}>
+            <Text style={[play.small,{color:allowed?'#152836':'#DBF0EF'}]}>{allowed?'✂ ':''}{i+1}</Text>
+          </Pressable>)}
+        </View>;
+      })}
+    </View>}
+    <Sheet visible={privateVisible} onClose={()=>setPrivateVisible(false)} title="Dossier">    <View style={[s.panel,{gap:12,borderColor:'#6F9D9C'}]}><View style={[s.row,{justifyContent:'space-between'}]}><Text style={s.title}>Votre dossier secret</Text><Button label={privateVisible?'Masquer mon dossier':'Voir mon dossier'} secondary onPress={()=>setPrivateVisible(!privateVisible)}/></View>{privateVisible?<><Text style={[s.playerName,{color:e.state?.role==='Sherlock'?'#7DE2C0':'#F48F79'}]}>Équipe {e.state?.role}</Text><Text style={s.body}>{e.state?.role==='Sherlock'?'Trouvez tous les désamorçages avant minuit.':'Provoquez une explosion ou empêchez les désamorçages avant minuit.'}</Text><View style={s.row}>{e.state?.composition.map(c=><View key={c.type} style={[s.composition,{borderColor:CABLES[c.type].color}]}><Text style={{color:CABLES[c.type].color,fontFamily:sansBold}}>{CABLES[c.type].symbol} {CABLES[c.type].label} × {c.count}</Text></View>)}</View><Text style={s.body}>Composition restante uniquement. Les câbles sont mélangés : vous ne connaissez pas leur position. Vous pouvez mentir sur leur contenu.</Text></>:<Text style={s.body}>Votre camp et vos câbles restent secrets. À quatre joueurs, un rôle est laissé de côté.</Text>}</View></Sheet>
+   </View>:<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.container,{padding:wide?28:14}]}>
   {(!r||r.phase==='waiting')?<View style={[arcade.row,{justifyContent:'flex-end'}]}><ArcadeButton label="RÈGLES" secondary onPress={()=>setRules(true)}/></View>:<View style={s.header}><View><Text style={s.brand}>TIME BOMB</Text><Text style={s.kicker}>LONDRES · 1890 · EVOLUTION</Text></View><View style={s.row}><ArcadeButton label="RÈGLES" secondary onPress={()=>setRules(true)}/></View></View>}
   <Text style={s.body}>{e.connected?'● Serveur connecté':'○ Connexion… Le serveur gratuit peut mettre une minute à se réveiller.'}</Text>
-  {!!(e.error||notice)&&<Pressable accessibilityRole="button" accessibilityLabel="Fermer le message" onPress={()=>{e.clearError();setNotice('');}} style={s.alert}><Text style={s.body}>{e.error||notice} ×</Text></Pressable>}
+
   {!r?<ArcadeEntry gameId="timebomb" name={name} code={code} join={join} onName={setName} onCode={setCode} onJoin={setJoin} connected={e.connected} busy={e.busy} onSubmit={()=>send(join?'join':'create',{name:name.trim(),code})}/>:<>
    {r.phase!=='waiting'&&<View style={s.signal}><Text style={s.kicker}>SALLE {r.code} · {r.mode==='evolution'?'EVOLUTION':'MODE DE BASE'}</Text><Text accessibilityRole="header" style={s.title}>{r.phase==='waiting'?'Rassemblez votre équipe.':r.phase==='finished'?(r.winner?r.winner+' remporte la partie':'Mission interrompue'):r.paused?'En attente d’une reconnexion':pending?(chooser?.name+' doit '+(pending.type==='protect'?'désamorcer une couleur':'retirer une protection')):active?.name+' possède la pince.'}</Text>{r.phase==='playing'&&<Text style={s.body}>{r.forcedId?'Rouge : prochain câble imposé chez '+r.players.find(p=>p.id===r.forcedId)?.name+'.':'Discutez, bluffez… puis le porteur de la pince choisit un câble adverse.'}</Text>}{r.phase==='finished'&&<Text style={s.body}>{r.reason}</Text>}</View>}
    {r.phase==='waiting'?<ArcadeLobby onSkin={skin=>send('skin',{skin})} gameId="timebomb" code={r.code} players={r.players} hostId={r.hostId} myId={e.state?.myId} connected={e.connected} busy={e.busy} onReady={()=>send('ready')} onStart={()=>send('start')} settingsKey={JSON.stringify([r.mode,r.firstId])}><View style={arcade.row}>{[['base','Découverte'],['evolution','Evolution']].map(([mode,label])=><ArcadeButton key={mode} label={label} secondary={r.mode!==mode} disabled={!host||blocked} onPress={()=>send('settings',{mode,firstId:r.firstId||me?.id})}/>)}</View><Text style={arcade.body}>{r.mode==='base'?'Chaque couleur explose à la quatrième carte.':'Chaque couleur possède un effet particulier.'}</Text><Text style={arcade.label}>Dernier voyage à Londres : qui commence ?</Text><View style={arcade.row}>{r.players.map(p=><ArcadeButton key={p.id} label={p.name} secondary={(r.firstId||r.hostId)!==p.id} disabled={!host||blocked} onPress={()=>send('settings',{mode:r.mode,firstId:p.id})}/>)}</View></ArcadeLobby>:<>
@@ -42,10 +77,10 @@ export default function Timebomb(){
     <View style={[s.panel,{gap:12,borderColor:'#6F9D9C'}]}><View style={[s.row,{justifyContent:'space-between'}]}><Text style={s.title}>Votre dossier secret</Text><Button label={privateVisible?'Masquer mon dossier':'Voir mon dossier'} secondary onPress={()=>setPrivateVisible(!privateVisible)}/></View>{privateVisible?<><Text style={[s.playerName,{color:e.state?.role==='Sherlock'?'#7DE2C0':'#F48F79'}]}>Équipe {e.state?.role}</Text><Text style={s.body}>{e.state?.role==='Sherlock'?'Trouvez tous les désamorçages avant minuit.':'Provoquez une explosion ou empêchez les désamorçages avant minuit.'}</Text><View style={s.row}>{e.state?.composition.map(c=><View key={c.type} style={[s.composition,{borderColor:CABLES[c.type].color}]}><Text style={{color:CABLES[c.type].color,fontFamily:sansBold}}>{CABLES[c.type].symbol} {CABLES[c.type].label} × {c.count}</Text></View>)}</View><Text style={s.body}>Composition restante uniquement. Les câbles sont mélangés : vous ne connaissez pas leur position. Vous pouvez mentir sur leur contenu.</Text></>:<Text style={s.body}>Votre camp et vos câbles restent secrets. À quatre joueurs, un rôle est laissé de côté.</Text>}</View>
     {r.phase==='finished'&&host&&r.players.some(p=>!p.connected)&&<View style={[s.panel,{gap:10}]}>{r.players.filter(p=>!p.connected).map(p=><Button key={p.id} label={'Retirer '+p.name+' (absent)'} secondary onPress={()=>send('remove',{id:p.id})}/>)}</View>}
     {r.paused&&host&&<Button label="Interrompre cette partie" secondary onPress={()=>setAbort(true)}/>}
-    <View style={[s.panel,{gap:10}]}><Text style={s.kicker}>JOURNAL DE LA MISSION</Text>{[...r.history].reverse().slice(0,18).map(h=><Text key={h.id} style={s.body}>{h.text}</Text>)}</View>
+
    </>}
   </>}
- </ScrollView>
+ </ScrollView>}
  <Sheet visible={!!selection} onClose={()=>setSelection(null)} title={'Couper chez '+(target?.name||'')+' ?'} subtitle="Le contenu de ce câble est inconnu. La coupure sera définitive."><Button label="✂ Confirmer la coupure" disabled={!canCut} onPress={()=>selection&&send('cut',selection)}/></Sheet>
  <Sheet visible={quit} onClose={()=>setQuit(false)} title="Quitter la mission ?" subtitle={r?.phase==='playing'?'Quitter volontairement interrompt la partie pour tous. Fermer la page permet de revenir avec votre session.':'Vous quitterez cette salle.'}><Button label="Quitter la salle" onPress={()=>{send('leave');setQuit(false);}}/></Sheet>
  <Sheet visible={abort} onClose={()=>setAbort(false)} title="Interrompre la partie ?" subtitle="Aucun camp ne gagnera. Vous pourrez retirer les absents et relancer une mission."><Button label="Confirmer l’interruption" onPress={()=>{send('abort');setAbort(false);}}/></Sheet>

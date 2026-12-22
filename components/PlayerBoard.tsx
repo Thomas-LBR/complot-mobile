@@ -4,7 +4,7 @@ import { LayoutChangeEvent, View } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withDelay, withSequence, withTiming, useReducedMotion } from 'react-native-reanimated';
 import { PublicPlayer, RoleName, TableEvent } from '../game/types';
 import { C, sansBold } from '../game/theme';
-import { colorFromUsername, initials } from '../game/utils';
+
 import Card from './Card';
 import { Coins } from './Visuals';
 import Text from './Text';
@@ -17,7 +17,7 @@ function Influence({ role, index }: { role?: RoleName; index: number }) {
   const back = useAnimatedStyle(() => ({ transform: [{ perspective: 500 }, { translateY: -Math.sin(flip.value * Math.PI) * 10 }, { rotateY: `${-flip.value * 180}deg` }], opacity: flip.value >= .5 ? 0 : 1 }));
   return <View style={{ width: 32, height: 47, transform: [{ rotate: index ? '7deg' : '-7deg' }] }}><Animated.View style={[{ position: 'absolute', backfaceVisibility: 'hidden' }, back]}><Card faceDown width={32} height={47}/></Animated.View>{role && <Animated.View style={[{ position: 'absolute', backfaceVisibility: 'hidden' }, front]}><Card role={role} revealed width={32} height={47}/></Animated.View>}</View>;
 }
-export default function PlayerBoard({ player, isActive, isTarget, isMe, event, onAnchor }: { player: PublicPlayer; isActive?: boolean; isTarget?: boolean; isMe?: boolean; event?: TableEvent; onAnchor?: (kind: keyof SeatAnchors, e: LayoutChangeEvent) => void }) {
+export default function PlayerBoard({ dense=false, player, isActive, isTarget, isMe, event, onAnchor }: { dense?:boolean; player: PublicPlayer; isActive?: boolean; isTarget?: boolean; isMe?: boolean; event?: TableEvent; onAnchor?: (kind: keyof SeatAnchors, e: LayoutChangeEvent) => void }) {
   const pulse = useSharedValue(0), shake = useSharedValue(0), life = useSharedValue(player.alive ? 1 : .45);
   const reduced = useReducedMotion();
   useEffect(() => { cancelAnimation(pulse); pulse.value = isActive && !reduced ? withRepeat(withSequence(withTiming(1, { duration: 1000 }), withTiming(0, { duration: 1000 })), -1) : 0; return () => cancelAnimation(pulse); }, [isActive, reduced, pulse]);
@@ -26,15 +26,15 @@ export default function PlayerBoard({ player, isActive, isTarget, isMe, event, o
   const area = useAnimatedStyle(() => ({ opacity: life.value, transform: [{ translateX: shake.value }] }));
   const halo = useAnimatedStyle(() => ({ opacity: .3 + pulse.value * .5, transform: [{ scale: 1 + pulse.value * .13 }] }));
   const involved = event && (event.actorId === player.id || event.targetId === player.id);
-  return <Animated.View style={[{ alignItems: 'center', gap: 6, width: '100%' }, area]}>
-    <View onLayout={e => onAnchor?.('avatar', e)} style={{ borderWidth: isActive || isTarget ? 2 : 1, borderColor: involved ? (event.kind === 'block' ? '#79D7FF' : C.gold) : isTarget ? C.red : isActive ? C.gold : '#53634F', borderRadius: 30, padding: 3, backgroundColor: '#0B1A14' }}>
+  return <Animated.View style={[{ alignItems: 'center', gap: dense?2:6, width: '100%' }, area]}>
+    <View onLayout={e => onAnchor?.('avatar', e)} style={{ borderWidth: isActive || isTarget ? 2 : 1, borderColor: involved ? (event.kind === 'block' ? '#79D7FF' : C.gold) : isTarget ? C.red : isActive ? C.gold : '#53634F', borderRadius: 30, padding: dense?1:3, marginRight:dense?32:0, backgroundColor: '#0B1A14' }}>
       {isActive && <Animated.View style={[{ position: 'absolute', inset: -5, borderRadius: 35, borderColor: C.gold, borderWidth: 2 }, halo]}/>}
-      <SkinAvatar skin={player.skin} size={36}/>
+      <SkinAvatar skin={player.skin} size={dense?23:36}/>
       {isMe && <View style={{ position: 'absolute', right: -3, bottom: -2, borderRadius: 8, width: 15, height: 15, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: C.bg, fontSize: 9 }}>★</Text></View>}
     </View>
-    <Text numberOfLines={2} style={{ color: isActive ? '#F4D696' : C.text, fontFamily: sansBold, fontSize: 11, textAlign: 'center', maxWidth: 125 }}>{player.username}{isMe ? ' · vous' : ''}</Text>
-    <View onLayout={e => onAnchor?.('cards', e)} style={{ flexDirection: 'row', justifyContent: 'center', gap: 5 }}>{Array.from({ length: 2 }, (_, i) => <Influence key={i} role={player.revealedInfluences[i]?.role} index={i}/>)}</View>
-    <View onLayout={e => onAnchor?.('coins', e)}><Coins amount={player.coins}/></View>
+    <Text numberOfLines={dense?1:2} ellipsizeMode="middle" style={{ color: isActive ? '#F4D696' : C.text, fontFamily: sansBold, fontSize: 11, textAlign: 'center', maxWidth: dense?'100%':125 }}>{player.username}{isMe&&!dense ? ' · vous' : ''}</Text>
+    <View onLayout={e => onAnchor?.('cards', e)} style={{ flexDirection: 'row', justifyContent: 'center', gap: 5, height:dense?34:47, transform:dense?[{scale:.68}]:undefined }}>{Array.from({ length: 2 }, (_, i) => <Influence key={i} role={player.revealedInfluences[i]?.role} index={i}/>)}</View>
+    <View style={dense?{position:'absolute',right:5,top:2}:undefined} onLayout={e => onAnchor?.('coins', e)}><Coins amount={player.coins}/></View>
     <Text style={{ color: !player.connected ? C.red : isActive ? C.gold : C.muted, fontSize: 8, textAlign: 'center' }}>{!player.connected ? 'DÉCONNECTÉ' : !player.alive ? 'ÉLIMINÉ' : isTarget ? 'CIBLE DE L’ACTION' : isActive ? isMe ? 'À TON TOUR' : 'À SON TOUR' : player.influenceCount + ' INFLUENCES'}</Text>
   </Animated.View>;
 }

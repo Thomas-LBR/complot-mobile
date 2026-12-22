@@ -1,5 +1,6 @@
+import {LogList} from './MatchJournal';
 import React from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { CardState, GameRoom, RoleName } from '../game/types';
 import { C, sansBold } from '../game/theme';
 import Card from './Card';
@@ -24,10 +25,7 @@ export default function GameCompanion({ cards, hidden, onToggle, onRole, room, w
     </View>
     <View style={{ flex: 1, minWidth: 0, minHeight: 0, backgroundColor: '#10251D', borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 10, paddingBottom: 8 }}>
       <Pressable accessibilityRole="button" accessibilityLabel="Ouvrir le journal complet" onPress={onHistory} style={{ minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: C.mint }}/><Text style={{ color: C.gold, fontSize: 9, fontFamily: sansBold, flex: 1 }}>JOURNAL EN DIRECT</Text><Icon name="maximize-2" size={12}/></Pressable>
-      <ScrollView key={`${room.round}:${room.history.at(-1)?.id || 0}`} style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 9 }}>
-        {[...room.history].reverse().slice(0, wide ? 20 : 5).map((entry, i) => <View key={entry.id} style={{ gap: 2, borderLeftWidth: i === 0 ? 2 : 0, borderColor: C.gold, paddingLeft: 6 }}><Text style={{ color: C.muted, fontSize: 8 }}>TOUR {entry.turn}</Text><Text style={{ color: i === 0 ? C.text : C.muted, fontSize: wide ? 12 : 10, lineHeight: wide ? 17 : 14 }}>{entry.text}</Text></View>)}
-        {!room.history.length && <Text style={{ color: C.muted, fontSize: 11 }}>La partie commence…</Text>}
-      </ScrollView>
+      <LogList data={room} mini/>
     </View>
   </View>;
 }

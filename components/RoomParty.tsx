@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Modal, Platform, Share, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Share, useWindowDimensions, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ARCADE as A, ArcadeGameId, arcadeGame, arcadeStyles as a } from '../game/arcade';
@@ -20,15 +20,16 @@ const qrLevel = require('qrcode-terminal/vendor/QRCode/QRErrorCorrectLevel').M a
 export function ArcadeDialog({ title, open, onClose, children }: {
   title: string; open: boolean; onClose: () => void; children: React.ReactNode;
 }) {
+  const short=useWindowDimensions().height<510;
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
-      <SafeAreaView style={s.overlay}>
-        <View accessibilityViewIsModal style={s.dialog}>
-          <View style={[a.row, { justifyContent: 'space-between', marginBottom: 16 }]}>
+      <SafeAreaView style={[s.overlay,short&&{padding:5}]}>
+        <View accessibilityViewIsModal style={[s.dialog,short&&{padding:8,maxHeight:'100%',maxWidth:680}]}>
+          <View style={[a.row, { justifyContent: 'space-between', marginBottom: short?5:16 }]}>
             <Text accessibilityRole="header" style={[a.heading, { flexShrink: 1 }]}>{title}</Text>
             <ArcadeButton label="Fermer" compact secondary onPress={onClose}/>
           </View>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ gap: short?6:12 }}>
             {children}
           </ScrollView>
         </View>

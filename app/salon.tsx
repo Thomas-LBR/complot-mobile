@@ -1,3 +1,4 @@
+import {useValidation} from '../components/Feedback';
 import React,{useState,useRef} from 'react';
 import {TextInput,ScrollView,StyleSheet,View} from 'react-native';
 import {useLocalSearchParams} from 'expo-router';
@@ -18,6 +19,7 @@ import type {Skin} from '../game/skins';
 
 type Member={id:string;name:string;skin:Skin;connected:boolean};
 export default function Salon(){
+ const check=useValidation();
  const params=useLocalSearchParams<{code?:string;mode?:string}>();
  const [mounted,setMounted]=useState(false);
  React.useEffect(()=>setMounted(true),[]);
@@ -37,21 +39,25 @@ export default function Salon(){
  }
  if(!mounted)return <SafeAreaView style={a.page}><ArcadeBackdrop/></SafeAreaView>;
  return <SafeAreaView style={a.page}><ArcadeBackdrop/>
- <RoomControls code={room?.code} players={players} hostId={room?.hostId} myId={state?.myId} connected={connected} busy={busy}
+ <RoomControls error={issue||error} code={room?.code} players={players} hostId={room?.hostId} myId={state?.myId} connected={connected} busy={busy}
  onLeave={()=>send('leave')} onRemove={id=>send('remove',{id})}/>
  <ScrollView ref={pageScroll} keyboardShouldPersistTaps="handled" contentContainerStyle={[s.content,{paddingHorizontal:16}]}>
- {!!issue&&<Text style={a.error}>{issue}</Text>}
+
  {!room?<View style={[a.panel,{width:'100%',maxWidth:490,alignSelf:'center',borderColor:A.violet}]}>
    <PixelTitle text="SALON" height={34} color={A.pink}/>
    <Text style={a.heading}>{join?'Rejoindre le groupe':'Créer un salon'}</Text>
    <SkinPicker/>
    <Text style={a.label}>Ton pseudo</Text>
-   <TextInput style={a.input} accessibilityLabel="Ton pseudo" maxLength={20} autoCorrect={false} value={name} onChangeText={setName}/>
+   <TextInput ref={check.field("name")} style={a.input} accessibilityLabel="Ton pseudo" maxLength={20} autoCorrect={false} value={name} onChangeText={v=>{check.clear();setName(v)}}/>{check.message("name")}
    {join&&<><Text style={a.label}>Code du salon</Text>
-   <TextInput accessibilityLabel="Code du salon" autoCapitalize="characters" autoCorrect={false} maxLength={5} value={code}
-    style={[a.input,{fontFamily:A.mono,letterSpacing:6,color:A.gold}]} onChangeText={v=>setCode(v.toUpperCase().replace(/[^A-Z0-9]/g,''))}/></>}
+   <TextInput ref={check.field("code")} accessibilityLabel="Code du salon" autoCapitalize="characters" autoCorrect={false} maxLength={5} value={code}
+    style={[a.input,{fontFamily:A.mono,letterSpacing:6,color:A.gold}]} onChangeText={v=>{check.clear();setCode(v.toUpperCase().replace(/[^A-Z0-9]/g,''))}}/>{check.message("code")}</>}
    <ArcadeButton label={!connected?'CONNEXION…':join?'REJOINDRE':'CRÉER LE SALON'} color={A.green}
-   disabled={disabled||!name.trim()||(join&&code.length!==5)} onPress={()=>send(join?'join':'create',{name,code})}/>
+   disabled={disabled} onPress={()=>{
+       if(!name.trim())return check.invalid('name','Entre ton pseudo.');
+       if(join&&code.length!==5)return check.invalid('code','Le code contient 5 caractères.');
+       send(join?'join':'create',{name,code});
+   }}/>
  </View>:<>
  <View style={s.top}>
   <View style={{gap:6}}><Text style={a.eyebrow}>CODE DU SALON</Text><Text selectable style={[s.credit,{letterSpacing:6,fontSize:32}]}>{room.code}</Text></View>

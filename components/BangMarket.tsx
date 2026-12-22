@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import BangCard from './BangCard';
 import Text from './Text';
 import { BangCard as Card } from '../game/bang';
 import { sansBold, serif } from '../game/theme';
 
-function MarketSlot({ card, available, chooser, enabled, onChoose }: { card: Card; available: boolean; chooser: string; enabled: boolean; onChoose: () => void }) {
+function MarketSlot({ mini, card, available, chooser, enabled, onChoose }: { mini?: boolean; card: Card; available: boolean; chooser: string; enabled: boolean; onChoose: () => void }) {
   const opacity = useRef(new Animated.Value(available ? 1 : 0)).current;
   const previousChooser = useRef(chooser);
   const [takenBy, setTakenBy] = useState('');
@@ -15,20 +15,24 @@ function MarketSlot({ card, available, chooser, enabled, onChoose }: { card: Car
       Animated.timing(opacity, { toValue: 0, duration: 240, useNativeDriver: true }).start();
     } else previousChooser.current = chooser;
   }, [available, chooser, opacity]);
-  return <View style={s.slot}>
-    {!available && <View style={s.taken}><Text style={s.tick}>✓</Text><Text numberOfLines={2} style={s.caption}>{takenBy}</Text></View>}
+  return <View style={[s.slot, mini&&{width:'23%',height:42}]}>
+    {!available && <View style={[s.taken,mini&&{padding:1,gap:0}]}><Text style={[s.tick,mini&&{fontSize:12}]}>✓</Text><Text numberOfLines={2} style={s.caption}>{takenBy}</Text></View>}
     <Animated.View pointerEvents={available ? 'auto' : 'none'} accessibilityElementsHidden={!available} importantForAccessibility={available ? 'auto' : 'no-hide-descendants'} style={{ opacity, transform: [{ translateY: opacity.interpolate({ inputRange: [0, 1], outputRange: [-18, 0] }) }] }}>
-      <BangCard card={card} compact onPress={available && enabled ? onChoose : undefined}/>
+      {mini?<Pressable accessibilityRole="button" disabled={!available||!enabled} onPress={onChoose} style={{height:42,justifyContent:'center',borderRadius:5,backgroundColor:'#FFE4AD'}}>
+        <Text style={{fontSize:11,color:'#493022',textAlign:'center',fontFamily:sansBold}}>{card.name}</Text>
+      </Pressable>:<BangCard card={card} compact onPress={available && enabled ? onChoose : undefined}/>}
     </Animated.View>
   </View>;
 }
 
-export default function BangMarket({ cards, chooser, mine, disabled, onChoose }: { cards: Card[]; chooser: string; mine: boolean; disabled: boolean; onChoose: (id: string) => void }) {
+export default function BangMarket({ mini, cards, chooser, mine, disabled, onChoose }: { mini?: boolean; cards: Card[]; chooser: string; mine: boolean; disabled: boolean; onChoose: (id: string) => void }) {
   const [slots] = useState(cards);
+  const grid=<View style={[s.grid,mini&&{gap:3,width:'100%'}]}>{slots.map(card => <MarketSlot key={card.id} mini={mini} card={card} available={cards.some(c=>c.id===card.id)} chooser={chooser} enabled={mine&&!disabled} onChoose={()=>onChoose(card.id)}/>)}</View>;
+  if(mini)return grid;
   return <View style={s.market}>
     <Text style={s.title}>LE MAGASIN</Text>
     <Text accessibilityLiveRegion="polite" style={s.status}>{mine ? 'À vous de choisir une carte' : chooser + ' choisit sa carte'} · {cards.length} restante{cards.length > 1 ? 's' : ''}</Text>
-    <View style={s.grid}>{slots.map(card => <MarketSlot key={card.id} card={card} available={cards.some(c => c.id === card.id)} chooser={chooser} enabled={mine && !disabled} onChoose={() => onChoose(card.id)}/>)}</View>
+    {grid}
     <Text style={s.caption}>Chacun choisit à son tour. Les cartes prises quittent le Magasin.</Text>
   </View>;
 }

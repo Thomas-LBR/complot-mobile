@@ -19,15 +19,14 @@ export default function MatchTable({id,rules,Board}:{
  const [size,measure]=useState({width:340,height:440});
  const send=e.send;
  const table=r&&r.phase!=='waiting';
- const history=(r?.history||[]).slice().reverse();
  const header=<View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
    <Text style={[table?a.label:a.heading,{color:game.accent}]}>{game.title.toUpperCase()}{table?(id==='tarot'?' · D':'   /   M')+r.round:''}</Text>
    <Pressable accessibilityRole="button" onPress={()=>setHelp(true)} style={{padding:9}}>
-    <Text style={a.label}>{table?(id==='president'?'Historique · ':'Journal · '):''}Règles ↗</Text>
+    <Text style={a.label}>{table&&id==='president'?'Historique · ':''}Règles ↗</Text>
    </Pressable>
  </View>;
  return <SafeAreaView style={a.page}><ArcadeBackdrop/>
- <RoomControls phase={r?.phase} gameId={id} code={r?.code} players={r?.players} hostId={r?.hostId} myId={myId}
+ <RoomControls error={e.error} match={r} phase={r?.phase} gameId={id} code={r?.code} players={r?.players} hostId={r?.hostId} myId={myId}
  connected={e.connected} busy={e.busy} onLeave={()=>send('leave')} onRemove={id=>send('remove',{id})}
  onRestart={r?.phase==='finished'&&id!=='president'?()=>send('rematch'):undefined}/>
  <ArcadeDialog title={game.title} open={help} onClose={()=>setHelp(false)}>
@@ -39,17 +38,16 @@ export default function MatchTable({id,rules,Board}:{
       {entry.ranking.map((p,i)=><Text key={i} style={a.body}>{i+1}. {p.name} · {p.title}{p.penalized?' · 2 final':''}</Text>)}
     </View>)}
    </>}
-   {history.map((h:{id:number;text:string})=><Text key={h.id} style={a.label}>{h.text}</Text>)}
  </ArcadeDialog>
  {table?<View style={{flex:1,paddingHorizontal:7,paddingBottom:6}}>
    {header}
-   {(!e.connected||!!e.error)&&<Pressable onPress={e.clearError}><Text style={[a.label,{color:A.red}]}>{e.error||'Reconnexion…'}</Text></Pressable>}
+
    <View style={{flex:1}} onLayout={({nativeEvent:{layout:{width,height}}})=>measure({width,height})}>
     <Board {...e} {...size}/>
    </View>
  </View>:<ScrollView contentContainerStyle={a.container} keyboardShouldPersistTaps="handled">
    {header}
-   {!!e.error&&<Text style={a.error}>{e.error}</Text>}
+
    {!r?<ArcadeEntry gameId={id} name={name} code={code} join={join} onName={setName} onCode={setCode} onJoin={setJoin}
      connected={e.connected} busy={e.busy} onSubmit={()=>send(join?'join':'create',{name,code})}/>:
    <ArcadeLobby gameId={id} code={r.code} players={r.players} hostId={r.hostId} myId={myId} connected={e.connected}

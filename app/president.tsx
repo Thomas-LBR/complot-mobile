@@ -206,16 +206,16 @@ function Board({state,busy,connected,send,width,height}:TableProps){
   const left=opponents.slice(0,sideCount);
   const right=shortWide?opponents.slice(sideCount):opponents.slice(opponents.length-sideCount);
   const top=shortWide?[]:sideCount?opponents.slice(sideCount,opponents.length-sideCount):opponents;
-  const seatW=Math.min(wide?132:94,Math.floor((width-8-(top.length-1)*5)/Math.max(top.length,1)),Math.floor(width*(sideCount?.23:.32)));
+  const seatW=Math.min(shortWide&&sideCount>2?Math.floor(width*.176):wide?132:94,Math.floor((width-8-(top.length-1)*5)/Math.max(top.length,1)),Math.floor(width*(sideCount?.23:.32)));
   const sideColumns=shortWide&&sideCount>2?2:1;
   const sideWidth=sideColumns*seatW+(sideColumns-1)*4;
-  const sideH=shortWide?Math.min(50,Math.floor((tableH-6)/Math.ceil(sideCount/sideColumns))):Math.max(42,Math.min(seatH,Math.floor((tableH-seatH-8)/Math.max(1,sideCount))));
+  const sideH=shortWide?Math.min(50,Math.floor((tableH-10)/Math.ceil(sideCount/sideColumns))):Math.max(42,Math.min(seatH,Math.floor((tableH-seatH-8)/Math.max(1,sideCount))));
   const centerX=sideCount?sideWidth+8:10;
   const centerW=width-centerX*2;
   const centerTop=shortWide?4:seatH+4;
   const centerH=Math.max(32,tableH-centerTop-5);
   const visibleCards=Math.max(run.length,notice?.cards?.length||0,1);
-  const pileW=Math.max(24,Math.floor(Math.min(112,(centerW-12-3*(visibleCards-1))/visibleCards,(centerH-30)/1.35)));
+  const pileW=Math.max(24,Math.floor(Math.min(112,(centerW-12-3*(visibleCards-1))/visibleCards,(centerH-(compact?37:48))/1.35)));
   const cutting=notice?.kind==='square'||notice?.kind==='two'||notice?.kind==='finish';
   const penaltyNotice=cutting&&!!notice?.playerId&&penalized.includes(notice.playerId);
   const banner=notice?.kind==='exchange'?'ÉCHANGES TERMINÉS':penaltyNotice?'2 FINAL · PÉNALITÉ':notice?.kind==='finish'?'MAIN VIDÉE !':notice?.kind==='square'?'CARRÉ DE '+ranks[notice.cards[0].rank]+' !'

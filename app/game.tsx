@@ -1,3 +1,4 @@
+import {LogList} from '../components/MatchJournal';
 import RoomControls, {EndMatchButton} from '../components/RoomControls';
 import React, { useEffect, useState } from 'react';
 import { Redirect } from 'expo-router';
@@ -24,7 +25,7 @@ import { ActionType, RoleName } from '../game/types';
 import { isMyTurn, pendingLabel, stageLabel } from '../game/utils';
 
 export default function Game() {
-  const e = useEngine(), wide = useWindowDimensions().width >= 1000;
+  const e = useEngine(), dims=useWindowDimensions(),flat=dims.height<705,wide=dims.width>=1000;
   const timeline = useTableTimeline(e.room, e.connected);
   const [actionGroup, setActionGroup] = useState(0), [reactionOpen, setReactionOpen] = useState(false);
   const [playerId, setPlayerId] = useState<string | null>(null), [actionsOpen, setActionsOpen] = useState(false), [handOpen, setHandOpen] = useState(false);
@@ -40,7 +41,8 @@ export default function Game() {
   useEffect(() => { setSignalOpen(false); setHelpRole(null); setActionsOpen(false); setReactionOpen(false); setHandOpen(false); setPlayerId(null); setChoice(null); setTarget(''); setTargetRole(null); setConfirmChallenge(null); }, [e.room?.turn, e.room?.pendingAction?.id, e.room?.pendingAction?.stage]);
   const r = e.room; if (!r) return <Redirect href="/" />;
   if (r.phase === 'waiting') return <Redirect href="/lobby" />;
-  const inGame = r.phase === 'playing' || timeline.busy;
+  const inGame = r.phase === 'playing' || r.phase==='drafting' || timeline.busy;
+  const draftSize = Math.floor(Math.min(110, (dims.width-65)/(dims.height<510?5:3), (dims.height-(dims.height<510?238:332))/(dims.height<510?1.44:2.88)));
   const Frame = inGame ? View : ScrollView;
   const me = r.players.find(p => p.id === e.myId), host = r.host === e.myId, a = r.pendingAction;
   const stopMatch = host && <EndMatchButton gameId="complot" code={r.code} connected={e.connected}/>;
@@ -53,7 +55,7 @@ export default function Game() {
   const keep = e.exchangeOptions?.currentCards.length || 0;
   const pool = e.exchangeOptions ? [...e.exchangeOptions.currentCards, ...e.exchangeOptions.drawnCards] : [];
   const revealReasons = { challenge_lost: 'Le rôle annoncé a été prouvé. Votre contestation vous coûte une influence.', challenge_failed: 'Votre bluff a été démasqué. Choisissez l’influence que vous perdez.', assassinated: 'L’Assassin a deviné votre rôle. Vous devez révéler la carte visée.', coup: 'Votre adversaire a deviné votre rôle. Vous devez révéler la carte visée.' };
-  const history = <View style={[ui.panel, { backgroundColor: '#0D211A' }]}><View style={ui.row}><Text style={[ui.eyebrow, { flex: 1 }]}>JOURNAL DE BORD</Text><Text style={{ color: C.muted, fontSize: 10 }}>PUBLIC</Text></View><ScrollView style={{ maxHeight: 300 }} contentContainerStyle={{ gap: 15 }}>{r.history.length ? [...r.history].reverse().slice(0, 30).map((entry, i) => <View key={entry.id} style={{ flexDirection: 'row', gap: 12 }}><Text style={{ color: i === 0 ? C.gold : '#71848D', fontSize: 10, width: 26, paddingTop: 3 }}>T{entry.turn}</Text><Text style={{ color: i === 0 ? C.text : C.muted, flex: 1, fontSize: 12, lineHeight: 19 }}>{entry.text}</Text></View>) : <Text style={ui.body}>Les actions de la partie apparaîtront ici.</Text>}</ScrollView></View>;
+  const history = <View style={{height:250}}><LogList data={r}/></View>;
   const privateCards = <View style={[ui.panel, { borderColor: '#736747', backgroundColor: '#142A20' }]}>
     <View style={ui.row}><View style={{ flex: 1, gap: 4 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="lock" size={13}/><Text style={ui.eyebrow}>VOTRE MAIN SECRÈTE</Text></View><Text style={{ color: C.muted, fontSize: 11 }}>Ces cartes ne sont visibles que par vous.</Text></View><ActionButton label={hidden ? 'Afficher' : 'Masquer'} variant="ghost" small onPress={() => { setHelpRole(null); setHidden(!hidden); }} /></View>
     <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 18, paddingVertical: 8 }}>{e.myCards.map((c, i) => {
@@ -75,14 +77,14 @@ export default function Game() {
             {!eligible && a.stage !== 'awaitingReveal' && <Text style={{ color: C.gold, fontSize: 12 }}>{a.respondedIds.includes(e.myId || '') ? 'Votre réponse est enregistrée.' : `En attente ${a.awaitingId ? `de ${r.players.find(p => p.id === a.awaitingId)?.username}` : 'des autres joueurs'}…`}</Text>}
           </View> : null;
 
-  return <SafeAreaView style={ui.page}><Atmosphere/><RoomControls phase={r?.phase} gameId="complot" onRestart={r.phase==='finished'?()=>e.rematch():undefined} code={e.room?.code} players={e.room?.players} hostId={e.room?.host} myId={e.myId} connected={e.connected} busy={e.busy} onLeave={e.leave} onRemove={e.removeDisconnected} continues/>
-    <Frame style={inGame ? { flex: 1, minHeight: 0, width: '100%', maxWidth: 1384, alignSelf: 'center', paddingHorizontal: wide ? 24 : 10, paddingVertical: 8, gap: 8 } : { flex: 1 }} {...(!inGame ? { contentContainerStyle: [ui.container, { padding: wide ? 28 : 16 }] } : {})}>
+  return <SafeAreaView style={ui.page}><Atmosphere/><RoomControls error={e.error} match={r} phase={r?.phase} gameId="complot" onRestart={r.phase==='finished'?()=>e.rematch():undefined} code={e.room?.code} players={e.room?.players} hostId={e.room?.host} myId={e.myId} connected={e.connected} busy={e.busy} onLeave={e.leave} onRemove={e.removeDisconnected} continues/>
+    <Frame style={inGame ? { flex: 1, minHeight: 0, width: '100%', maxWidth: 1384, alignSelf: 'center', paddingHorizontal: wide ? 24 : 10, paddingVertical: flat?4:8, gap: flat?4:8 } : { flex: 1 }} {...(!inGame ? { contentContainerStyle: [ui.container, { padding: wide ? 28 : 16 }] } : {})}>
     {inGame ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
       <Pressable accessibilityRole="button" accessibilityLabel="Menu de la partie" onPress={() => setMenuOpen(true)} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="menu"/></Pressable>
       <View style={{ flex: 1, gap: 2 }}><Text style={{ color: C.gold, fontSize: 11 }}>TABLE {r.code} · TOUR {r.turn}</Text><Text numberOfLines={1} style={{ color: C.muted, fontSize: 10 }}>{r.players.filter(p => p.alive).length} en jeu · Manche {r.round}{!e.connected ? ' · Reconnexion…' : ''}</Text></View>
       <ActionButton label="Ma main" variant="ghost" small onPress={() => setHandOpen(true)} disabled={!!e.mustReveal || !!e.exchangeOptions || !!e.inspection}/>
     </View> : <Header connected={e.connected} onRules={() => setRules(true)}  />}
-    {!!e.error && <Notice danger text={e.error} onClose={e.clearError} />}
+
     {!inGame && !e.connected && <Notice danger text="Connexion perdue. Votre place est conservée pendant la reconnexion."/>}
     {!inGame && r.paused && <View style={{ gap: 8 }}><Notice text="Partie en pause : un joueur se reconnecte."/><ActionButton label="Gérer la table" variant="ghost" onPress={() => setMenuOpen(true)}/></View>}
     {r.phase === 'finished' && !timeline.busy ? <>
@@ -90,15 +92,23 @@ export default function Game() {
         {host ? <ActionButton label="Préparer la revanche  →" onPress={e.rematch} loading={e.busy} disabled={!e.connected} /> : <Text style={ui.body}>L’hôte peut proposer une revanche dans cette salle.</Text>}
       </View><View style={{ gap: 10 }}><Text style={ui.eyebrow}>CLASSEMENT DE LA MANCHE</Text>{[...r.players].sort((p, q) => (p.id === r.winnerId ? -1 : q.id === r.winnerId ? 1 : (q.eliminatedAt || 0) - (p.eliminatedAt || 0))).map((p, i) => <View key={p.id} style={[ui.panel, { flexDirection: 'row', alignItems: 'center', padding: 16 }]}><Text style={{ color: C.gold, fontFamily: serif, fontSize: 25, width: 32 }}>{i + 1}</Text><Text style={[ui.label, { flex: 1 }]}>{p.username}</Text><Text style={{ color: C.muted, fontSize: 12 }}>{p.wins} victoire{p.wins > 1 ? 's' : ''}</Text></View>)}</View>{history}
     </> : r.phase === 'drafting' ? <>
-      <View style={{ gap: 8 }}><Text style={ui.eyebrow}>DUEL · PRÉPARATION SECRÈTE</Text><Text style={ui.title}>Choisissez votre seconde influence.</Text><Text style={ui.body}>Vous avez reçu une carte au hasard. Complétez votre main avec le personnage de votre choix.</Text></View>
-      {privateCards}
-      {e.draftRoles.length ? <View style={[ui.panel, { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }]}>{e.draftRoles.map(role => <Pressable accessibilityRole="button" accessibilityLabel={`Choisir ${role}`} disabled={unavailable} key={role} onPress={() => e.draftRole(role)} style={{ gap: 10, alignItems: 'center', padding: 7, opacity: unavailable ? 0.4 : 1 }}><Card role={role} width={100} height={148} /><Text style={{ color: ROLES[role].color, fontSize: 12 }}>{role}</Text></Pressable>)}</View> : <Notice text="Votre choix est enregistré. En attente de votre adversaire…" />}
-      <Text style={ui.body}>Premier joueur : {active?.username} · 1 pièce. L’autre joueur commence avec 2 pièces.</Text>
+      <View style={{flex:1,justifyContent:'center',alignItems:'center',gap:8}}>
+       <Text style={ui.eyebrow}>DUEL · SECONDE INFLUENCE</Text>
+       <Text style={ui.label}>{hidden?'Première carte masquée':('Votre carte · '+(e.myCards[0]?.role??'…'))}</Text>
+       {e.draftRoles.length ? <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:6}}>
+         {e.draftRoles.map(role=><Pressable accessibilityRole="button" accessibilityLabel={'Choisir '+role} disabled={unavailable} key={role} onPress={()=>e.draftRole(role)}
+          style={{alignItems:'center',width:Math.max(82,draftSize),opacity:unavailable?.4:1}}>
+          <Card role={role} width={Math.max(56,draftSize)} height={Math.max(81,draftSize*1.44)}/>
+          <Text style={{color:ROLES[role].color,fontSize:11}}>{role}</Text>
+         </Pressable>)}
+       </View> : <Notice text="Votre choix est enregistré. En attente de votre adversaire…"/>}
+       <Text style={ui.body}>{active?.username} commence avec 1 pièce, son adversaire avec 2.</Text>
+      </View>
     </> : <>
-      <ActionSignal room={r} myId={e.myId} event={timeline.current} onDetails={() => setSignalOpen(true)}/>
+      {flat?<Pressable onPress={()=>setSignalOpen(true)} style={{alignItems:'center'}}><Text numberOfLines={1} style={ui.label}>{timeline.current?describeEvent(timeline.current,r):describePending(r,e.myId)?.title || 'Au tour de '+active?.username} ↗</Text></Pressable>:<ActionSignal room={r} myId={e.myId} event={timeline.current} onDetails={() => setSignalOpen(true)}/>}
       <View style={{ flex: 1, minHeight: 0, flexDirection: wide ? 'row' : 'column', gap: 8 }}>
         <TableViewport timeline={timeline} room={r} myId={e.myId} onPlayerPress={setPlayerId}/>
-        <GameCompanion wide={wide} cards={e.myCards} hidden={hidden} onToggle={() => { setHelpRole(null); setHidden(!hidden); }} onRole={setHelpRole} room={r} onHistory={() => setHistoryOpen(true)}/>
+        {!flat&&<GameCompanion wide={wide} cards={e.myCards} hidden={hidden} onToggle={() => { setHelpRole(null); setHidden(!hidden); }} onRole={setHelpRole} room={r} onHistory={() => setHistoryOpen(true)}/>}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 8 }}>
         <Coins amount={me?.coins || 0}/>
