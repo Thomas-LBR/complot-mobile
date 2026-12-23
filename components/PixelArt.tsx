@@ -7,7 +7,15 @@ const glyphs:Record<string,string>={A:'01110100011000111111100011000110001',B:'1
 export function PixelTitle({text,color='#FFF0D5',height=28}:{text:string;color?:string;height?:number}){const word=text.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');return <View accessible accessibilityRole="header" accessibilityLabel={text} style={{height,width:'100%'}}><Svg accessible={false} width="100%" height="100%" viewBox={`0 0 ${Math.max(1,word.length*6-1)} 7`} preserveAspectRatio="xMinYMid meet">{[...word].flatMap((c,i)=>[...(glyphs[c]||'')].map((v,j)=>v==='1'?<Rect key={i+'-'+j} x={i*6+j%5} y={Math.floor(j/5)} width={1} height={1} fill={color}/>:null))}</Svg></View>}
 export function PixelAvatar({seed,color,size=44}:{seed:string;color:string;size?:number}){let n=0;for(const c of seed)n=(n*31+c.charCodeAt(0))>>>0;return <Svg accessible={false} width={size} height={size} viewBox="0 0 12 12"><Rect width={12} height={12} fill="#101127"/><Path d="M3 2H9V3H10V9H9V10H3V9H2V3H3Z" fill={color}/><Rect x={3} y={2} width={6} height={2} fill={n%2?'#554274':'#24243B'}/><Rect x={4} y={5} width={1} height={2} fill="#121124"/><Rect x={7} y={5} width={1} height={2} fill="#121124"/><Rect x={5} y={8} width={2} height={1} fill="#121124"/><Rect x={3} y={10} width={6} height={2} fill={color}/></Svg>}
 export default function PixelArt({game,accent}:{game:ArcadeGameId;accent:string}){return <Svg accessible={false} width="100%" height="100%" viewBox="0 0 160 112" preserveAspectRatio="xMidYMid slice"><Rect width={160} height={112} fill="#111329"/>{Array.from({length:18},(_,i)=><Rect key={i} x={(i*37+7)%157} y={(i*19+5)%75} width={i%3===0?2:1} height={i%3===0?2:1} fill={i%2?accent:'#FFFFFF'} opacity={.45}/>)}
-{game==='signal'?<>
+{game==='belote'||game==='french'||game==='poker'?<>
+ <Circle cx="80" cy="58" r="52" stroke={accent} fill="none" strokeWidth="2"/>
+ {[0,1,2].map(i=><G key={i} transform={'rotate('+((i-1)*24)+' 80 96)'}>
+ <Rect x="56" y="21" width="48" height="73" rx="5" fill={game==='french'?'#31254B':'#FFF3D3'} stroke="#19162C" strokeWidth="2"/>
+ <Path d="M61 35V27H69M99 81V88H91" stroke="#BC704E" fill="none" strokeWidth="2"/>
+ {game==='belote'?<Path d="M80 76L64 55Q63 37 80 47Q97 37 96 55Z" fill="#CB425E"/>:game==='french'?<Path d="M80 32L86 51L100 56L86 62L80 82L74 62L60 56L74 51Z" fill="#FFDA85"/>:<Path d="M80 37L64 57L80 78L96 57Z" fill="#24203C"/>}
+ </G>)}
+ {game==='poker'&&[0,1,2].map(i=><Circle key={i} cx={110+i*9} cy="84" r="15" stroke="#FFE1AB" strokeDasharray="5 3" strokeWidth="4" fill="#B63F56"/>)}
+</>:game==='signal'?<>
  <Path d="M0 22H32L48 38H102L118 22H160M0 82H29L45 66H113L131 84H160M0 57H160" stroke="#1B605E" strokeWidth="3" fill="none"/>
  <Path d="M0 34H20Q39 34 39 52T58 70H126Q140 70 140 94V112" fill="none" stroke="#FF598E" strokeWidth="6"/>
  <Path d="M0 108V91H31Q44 91 44 76V51H124Q138 51 138 38V0" fill="none" stroke={accent} strokeWidth="5"/>
