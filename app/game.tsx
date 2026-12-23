@@ -16,7 +16,7 @@ import PlayerDetails from '../components/PlayerDetails';
 import RoleHelp from '../components/RoleHelp';
 import ActionTile from '../components/ActionTile';
 import { Atmosphere, Coins, Divider, Icon, RoleIcon } from '../components/Visuals';
-import { Header, Notice, Sheet } from '../components/GameUI';
+import { Notice, Sheet } from '../components/GameUI';
 import RulesSheet from '../components/RulesSheet';
 import { actionInfo, blockRoles, ROLES, tableRoles } from '../game/cards';
 import { useEngine } from '../game/EngineContext';
@@ -30,13 +30,12 @@ export default function Game() {
   const [actionGroup, setActionGroup] = useState(0), [reactionOpen, setReactionOpen] = useState(false);
   const [playerId, setPlayerId] = useState<string | null>(null), [actionsOpen, setActionsOpen] = useState(false), [handOpen, setHandOpen] = useState(false);
   const [signalOpen, setSignalOpen] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false), [historyOpen, setHistoryOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [helpRole, setHelpRole] = useState<RoleName | null>(null);
   const [rules, setRules] = useState(false), [hidden, setHidden] = useState(false);
   const [choice, setChoice] = useState<ActionType | null>(null), [target, setTarget] = useState('');
   const [targetRole, setTargetRole] = useState<RoleName | null>(null);
   const [selected, setSelected] = useState<number[]>([]), [confirmChallenge, setConfirmChallenge] = useState<string | null>(null);
-  const [leaving, setLeaving] = useState(false), [removeId, setRemoveId] = useState<string | null>(null);
   useEffect(() => { setSelected([]); }, [e.room?.pendingAction?.id, e.room?.pendingAction?.stage]);
   useEffect(() => { setSignalOpen(false); setHelpRole(null); setActionsOpen(false); setReactionOpen(false); setHandOpen(false); setPlayerId(null); setChoice(null); setTarget(''); setTargetRole(null); setConfirmChallenge(null); }, [e.room?.turn, e.room?.pendingAction?.id, e.room?.pendingAction?.stage]);
   const r = e.room; if (!r) return <Redirect href="/" />;
@@ -77,19 +76,16 @@ export default function Game() {
             {!eligible && a.stage !== 'awaitingReveal' && <Text style={{ color: C.gold, fontSize: 12 }}>{a.respondedIds.includes(e.myId || '') ? 'Votre réponse est enregistrée.' : `En attente ${a.awaitingId ? `de ${r.players.find(p => p.id === a.awaitingId)?.username}` : 'des autres joueurs'}…`}</Text>}
           </View> : null;
 
-  return <SafeAreaView style={ui.page}><Atmosphere/><RoomControls error={e.error} match={r} phase={r?.phase} gameId="complot" onRestart={r.phase==='finished'?()=>e.rematch():undefined} code={e.room?.code} players={e.room?.players} hostId={e.room?.host} myId={e.myId} connected={e.connected} busy={e.busy} onLeave={e.leave} onRemove={e.removeDisconnected} continues/>
+  return <SafeAreaView style={ui.page}><Atmosphere/><RoomControls onRules={()=>setRules(true)} error={e.error} match={r} phase={r?.phase} gameId="complot" onRestart={r.phase==='finished'?()=>e.rematch():undefined} code={e.room?.code} players={e.room?.players} hostId={e.room?.host} myId={e.myId} connected={e.connected} busy={e.busy} onLeave={e.leave} onRemove={e.removeDisconnected} continues/>
     <Frame style={inGame ? { flex: 1, minHeight: 0, width: '100%', maxWidth: 1384, alignSelf: 'center', paddingHorizontal: wide ? 24 : 10, paddingVertical: flat?4:8, gap: flat?4:8 } : { flex: 1 }} {...(!inGame ? { contentContainerStyle: [ui.container, { padding: wide ? 28 : 16 }] } : {})}>
     {inGame ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Menu de la partie" onPress={() => setMenuOpen(true)} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="menu"/></Pressable>
       <View style={{ flex: 1, gap: 2 }}><Text style={{ color: C.gold, fontSize: 11 }}>TABLE {r.code} · TOUR {r.turn}</Text><Text numberOfLines={1} style={{ color: C.muted, fontSize: 10 }}>{r.players.filter(p => p.alive).length} en jeu · Manche {r.round}{!e.connected ? ' · Reconnexion…' : ''}</Text></View>
       <ActionButton label="Ma main" variant="ghost" small onPress={() => setHandOpen(true)} disabled={!!e.mustReveal || !!e.exchangeOptions || !!e.inspection}/>
-    </View> : <Header connected={e.connected} onRules={() => setRules(true)}  />}
+    </View> : null}
 
     {!inGame && !e.connected && <Notice danger text="Connexion perdue. Votre place est conservée pendant la reconnexion."/>}
-    {!inGame && r.paused && <View style={{ gap: 8 }}><Notice text="Partie en pause : un joueur se reconnecte."/><ActionButton label="Gérer la table" variant="ghost" onPress={() => setMenuOpen(true)}/></View>}
     {r.phase === 'finished' && !timeline.busy ? <>
       <View style={[ui.panel, { alignItems: 'center', paddingVertical: 36 }]}><RoleIcon role="Duchesse" size={60}/><Text style={ui.eyebrow}>FIN DE LA MANCHE {r.round}</Text><Text style={[ui.title, { fontSize: 38, textAlign: 'center' }]}>{r.winnerId === e.myId ? 'La victoire est à vous.' : `${r.players.find(p => p.id === r.winnerId)?.username || 'Personne'} remporte la partie.`}</Text><Text style={[ui.body, { textAlign: 'center' }]}>Les alliances passent. La réputation reste.</Text>
-        {host ? <ActionButton label="Préparer la revanche  →" onPress={e.rematch} loading={e.busy} disabled={!e.connected} /> : <Text style={ui.body}>L’hôte peut proposer une revanche dans cette salle.</Text>}
       </View><View style={{ gap: 10 }}><Text style={ui.eyebrow}>CLASSEMENT DE LA MANCHE</Text>{[...r.players].sort((p, q) => (p.id === r.winnerId ? -1 : q.id === r.winnerId ? 1 : (q.eliminatedAt || 0) - (p.eliminatedAt || 0))).map((p, i) => <View key={p.id} style={[ui.panel, { flexDirection: 'row', alignItems: 'center', padding: 16 }]}><Text style={{ color: C.gold, fontFamily: serif, fontSize: 25, width: 32 }}>{i + 1}</Text><Text style={[ui.label, { flex: 1 }]}>{p.username}</Text><Text style={{ color: C.muted, fontSize: 12 }}>{p.wins} victoire{p.wins > 1 ? 's' : ''}</Text></View>)}</View>{history}
     </> : r.phase === 'drafting' ? <>
       <View style={{flex:1,justifyContent:'center',alignItems:'center',gap:8}}>
@@ -166,17 +162,8 @@ export default function Game() {
     </Sheet>
     <Sheet visible={a?.stage === 'inspectChoose' && a.targetId === e.myId && !r.paused} title="Montrez une carte à l’Inquisiteur." subtitle="Vous choisissez. Cette carte reste secrète pour tous les autres joueurs.">{stopMatch}<View style={{ flexDirection: 'row', justifyContent: 'center', gap: 18 }}>{e.myCards.map((c, i) => !c.revealed && <Pressable accessibilityRole="button" accessibilityLabel={`Montrer ${c.role}`} disabled={unavailable} key={i} onPress={() => e.inspectChoose(i)}><Card role={c.role} width={110} height={163} /></Pressable>)}</View></Sheet>
     <Sheet visible={!!e.inspection && !r.paused} title={`La carte de ${e.inspection?.targetName || ''}`} subtitle="Gardez ce secret. Vous pouvez rendre cette carte ou imposer son remplacement.">{stopMatch}{e.inspection && <View style={{ alignItems: 'center' }}><Card role={e.inspection.role} width={120} height={178} /></View>}<ActionButton label="Rendre la carte" variant="ghost" disabled={unavailable} onPress={() => e.inspectDecide(false)} /><ActionButton label="Faire remplacer la carte" disabled={unavailable} onPress={() => e.inspectDecide(true)} /></Sheet>
-    <Sheet visible={leaving} title="Quitter la partie ?" subtitle={r.phase === 'finished' ? 'Vos victoires sont liées à votre place dans cette salle.' : 'Vous abandonnez cette manche. Vos influences seront révélées et vos pièces rendues au Trésor.'} onClose={() => setLeaving(false)}><ActionButton label="Quitter la table" variant="danger" onPress={e.leave} loading={e.busy} /></Sheet>
-    <Sheet visible={!!removeId} title="Retirer ce joueur ?" subtitle="Ses influences seront perdues. Il ne pourra pas reprendre sa place dans cette manche." onClose={() => setRemoveId(null)}><ActionButton label="Retirer le joueur déconnecté" variant="danger" onPress={() => { if (removeId) e.removeDisconnected(removeId); setRemoveId(null); }} /></Sheet>
     <RulesSheet visible={rules} onClose={() => setRules(false)} variant={r.variant} />
     <Sheet visible={historyOpen} title="Journal de la partie" onClose={() => setHistoryOpen(false)}>{history}</Sheet>
-    <Sheet visible={menuOpen} title="La table" subtitle={'Salle ' + r.code + ' · Manche ' + r.round} onClose={() => setMenuOpen(false)}>
-      {!e.connected && <Notice danger text="Reconnexion en cours. Votre place et vos cartes sont conservées."/>}
-      {r.paused && <Notice text="La partie reprendra lorsque les joueurs seront reconnectés."/>}
-      {r.players.filter(p => !p.connected && (p.alive || r.phase === 'drafting')).map(p => <View key={p.id} style={ui.row}><Text style={[ui.body, { flex: 1 }]}>{p.username} est hors ligne.</Text>{host && <ActionButton label="Retirer" variant="danger" small onPress={() => { setMenuOpen(false); setRemoveId(p.id); }}/>}</View>)}
-      <ActionButton label="Journal de la partie" variant="ghost" onPress={() => { setMenuOpen(false); setHistoryOpen(true); }}/>
-      <ActionButton label="Règles et rôles" variant="ghost" onPress={() => { setMenuOpen(false); setRules(true); }}/>
-      <ActionButton label="Quitter la table" variant="danger" onPress={() => { setMenuOpen(false); setLeaving(true); }}/>
-    </Sheet>
+
   </SafeAreaView>;
 }

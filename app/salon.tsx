@@ -6,13 +6,12 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import Text from '../components/Text';
 import SkinPicker from '../components/SkinPicker';
 import {PixelTitle} from '../components/PixelArt';
-import {ArcadeBackdrop,ArcadeButton,ArcadeSound,useArcade,useArcadeWidth} from '../components/ArcadeUI';
+import {ArcadeBackdrop,ArcadeButton,useArcade,useArcadeWidth} from '../components/ArcadeUI';
 import {ARCADE as A,GAME_CATALOG,arcadeStyles as a} from '../game/arcade';
 
 import ArcadeCabinet from '../components/ArcadeCabinet';
 import RoomControls from '../components/RoomControls';
 import SkinAvatar from '../components/SkinAvatar';
-import {InviteRoom} from '../components/RoomParty';
 import {useSecretRoom} from '../game/undercover';
 import {switchGroup} from '../game/groupSession';
 import type {Skin} from '../game/skins';
@@ -30,7 +29,7 @@ export default function Salon(){
  const width=useArcadeWidth(),mobile=width<700,cabinetWidth=mobile?Math.min(280,width-74):268;
  const {reduced,beep}=useArcade(),game=GAME_CATALOG[selected];
  const {state,connected,busy,send,error:issue}=useSecretRoom('salon');
- const room=state?.room,players:Member[]=room?.players||[],me=players.find(p=>p.id===state.myId);
+ const room=state?.room,players:Member[]=room?.players||[];
  const host=!!room&&room.hostId===state.myId,disabled=busy||!connected||moving;
  async function choose(){
    setMoving(true);setError('');beep('launch');
@@ -39,7 +38,7 @@ export default function Salon(){
  }
  if(!mounted)return <SafeAreaView style={a.page}><ArcadeBackdrop/></SafeAreaView>;
  return <SafeAreaView style={a.page}><ArcadeBackdrop/>
- <RoomControls error={issue||error} code={room?.code} players={players} hostId={room?.hostId} myId={state?.myId} connected={connected} busy={busy}
+ <RoomControls onSkin={skin=>send('skin',{skin})} error={issue||error} code={room?.code} players={players} hostId={room?.hostId} myId={state?.myId} connected={connected} busy={busy}
  onLeave={()=>send('leave')} onRemove={id=>send('remove',{id})}/>
  <ScrollView ref={pageScroll} keyboardShouldPersistTaps="handled" contentContainerStyle={[s.content,{paddingHorizontal:16}]}>
 
@@ -59,10 +58,7 @@ export default function Salon(){
        send(join?'join':'create',{name,code});
    }}/>
  </View>:<>
- <View style={s.top}>
-  <View style={{gap:6}}><Text style={a.eyebrow}>CODE DU SALON</Text><Text selectable style={[s.credit,{letterSpacing:6,fontSize:32}]}>{room.code}</Text></View>
-  <InviteRoom code={room.code}/><SkinPicker value={me?.skin} disabled={disabled} onChange={skin=>send('skin',{skin})}/><ArcadeSound/>
- </View>
+
  <View style={a.row}>{players.map(p=><View key={p.id} style={[a.row,{backgroundColor:A.panel,padding:8}]}>
  <SkinAvatar size={32} skin={p.skin}/><Text style={a.label}>{p.name}{p.id===room.hostId?' ★ Hôte':''}{!p.connected?' · absent':''}</Text></View>)}</View>
  <Text style={a.body}>{!connected?'Reconnexion…':host?'Choisis une borne puis ouvre sa configuration pour le groupe.':'Explore les jeux pendant que l’hôte choisit la borne.'}</Text>

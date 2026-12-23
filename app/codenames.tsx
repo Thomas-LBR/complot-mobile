@@ -1,5 +1,5 @@
 import React,{useState} from 'react';
-import {ScrollView,View} from 'react-native';
+import {ScrollView} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useLocalSearchParams} from 'expo-router';
 import {useCodenames} from '../game/codenames';
@@ -8,7 +8,7 @@ import {ArcadeBackdrop} from '../components/ArcadeUI';
 import {ArcadeDialog} from '../components/RoomParty';
 import RoomControls from '../components/RoomControls';
 import ArcadeEntry from '../components/ArcadeEntry';
-import CodeLobby,{Chip} from '../components/CodeLobby';
+import CodeLobby from '../components/CodeLobby';
 import CodeMission from '../components/CodeMission';
 import Text from '../components/Text';
 
@@ -16,19 +16,18 @@ export default function Codenames(){
  const {state,send,error,connected,busy,clearError}=useCodenames();
  const params=useLocalSearchParams<{code?:string}>();
  const [name,setName]=useState(''),[code,setCode]=useState(String(params.code||'').toUpperCase()),[join,setJoin]=useState(!!params.code);
- const [rules,setRules]=useState(false);
+ const [rules,setRules]=useState(false),[settings,show]=useState(false);
  const r=state?.room,locked=!connected||busy;
  return <SafeAreaView style={a.page}><ArcadeBackdrop/>
-   <RoomControls gameId="codenames" match={r} error={error} phase={r?.phase} code={r?.code} players={r?.players}
+   <RoomControls onRules={()=>setRules(true)} onRestart={r?.phase==='finished'?()=>send('rematch'):undefined}
+     onSettings={r?.phase==='waiting'&&r.hostId===state?.myId?()=>show(true):undefined} onSkin={skin=>send('skin',{skin})} gameId="codenames" match={r} error={error} phase={r?.phase} code={r?.code} players={r?.players}
      hostId={r?.hostId} myId={state?.myId} connected={connected} busy={busy} onLeave={()=>send('leave')} onRemove={id=>send('remove',{id})}/>
-   {(!r||r.phase==='waiting')&&<View style={{position:'relative',alignItems:'flex-end',paddingHorizontal:10,paddingTop:4}}>
-     <Chip label="Règles" onPress={()=>setRules(true)}/>
-   </View>}
+
    {!state?<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={a.container}>
      <ArcadeEntry gameId="codenames" name={name} code={code} join={join} onName={setName} onCode={setCode} onJoin={setJoin}
        connected={connected} busy={busy} onSubmit={()=>send(join?'join':'create',{name,code})}/>
-   </ScrollView>:r?.phase==='waiting'?<CodeLobby error={error} state={state} send={send} locked={locked}/>:
-     <CodeMission state={state} send={send} locked={locked} error={error} clearError={clearError} onRules={()=>setRules(true)}/>}
+   </ScrollView>:r?.phase==='waiting'?<CodeLobby settings={settings} show={show} error={error} state={state} send={send} locked={locked}/>:
+     <CodeMission state={state} send={send} locked={locked} error={error} clearError={clearError}/>}
    {rules&&<ArcadeDialog open title="Codenames" onClose={()=>setRules(false)}>
      <Text style={a.label}>Classique · 4 à 12 joueurs</Text>
      <Text style={a.body}>Un espion par équipe connaît les identités. Il donne un seul mot et un nombre. Utilise le sens des mots, sans citer de carte visible. Le groupe arbitre les homonymes et les mots de même famille.</Text>

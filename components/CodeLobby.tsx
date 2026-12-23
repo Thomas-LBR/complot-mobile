@@ -3,9 +3,8 @@ import React,{useEffect,useRef,useState} from 'react';
 import {Platform,Pressable,ScrollView,StyleSheet,TextInput,useWindowDimensions,View} from 'react-native';
 import type {CNPlayer,CNState,Team,useCodenames} from '../game/codenames';
 import {ARCADE as A,arcadeStyles as a} from '../game/arcade';
-import SkinPicker from './SkinPicker';
 import SkinAvatar from './SkinAvatar';
-import {InviteRoom,NextGame,ArcadeDialog} from './RoomParty';
+import {ArcadeDialog} from './RoomParty';
 import {ArcadeButton} from './ArcadeUI';
 import {duration} from './MatchJournal';
 import {useValidation} from './Feedback';
@@ -67,10 +66,10 @@ function Limit({value,title,save,disabled}:{value:number;title:string;save:(seco
   </View>;
 }
 
-export default function CodeLobby({state,send,locked,error}:GameProps&{error:string}){
+export default function CodeLobby({state,send,locked,error,settings,show}:GameProps&{error:string;settings:boolean;show:(open:boolean)=>void}){
   const {room:r,myId}=state,me=r.players.find(p=>p.id===myId)!;
   const host=myId===r.hostId,duo=r.mode==='duo';
-  const [selected,select]=useState<string|null>(null),[settings,show]=useState(false);
+  const [selected,select]=useState<string|null>(null);
   const chosen=r.players.find(p=>p.id===selected);
   const {width,height}=useWindowDimensions();
   const wide=width>=760;
@@ -136,13 +135,8 @@ export default function CodeLobby({state,send,locked,error}:GameProps&{error:str
       <View style={s.wrap}>
         <Text style={a.label}>Indice {timeLabel(r.clueSeconds)} · Recherche {timeLabel(r.guessSeconds)}</Text>
         {duo&&<Text style={a.label}>{r.turns} jetons · {r.errors} témoins</Text>}
-        {host&&<Chip label="Régler les durées" active onPress={()=>show(true)}/>}
       </View>
-      <View style={s.wrap}>
-        <InviteRoom code={r.code} gameId="codenames"/>
-        <SkinPicker value={me.skin} disabled={locked} onChange={skin=>send('skin',{skin})}/>
-        <NextGame code={r.code} gameId="codenames" players={r.players.length} host={host} disabled={locked}/>
-      </View>
+
     </ScrollView>
     <View style={[s.footer,{padding:height<450?4:10}]}>
       <Text style={[a.label,{color:r.problems.length?A.gold:A.muted,fontSize:12}]}>{ready}/{r.players.length} prêts · {issue}</Text>

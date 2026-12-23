@@ -6,7 +6,6 @@ import {useArcade} from '../components/ArcadeUI';
 import SkinAvatar from '../components/SkinAvatar';
 import Text from '../components/Text';
 import {ARCADE as A, arcadeStyles as a} from '../game/arcade';
-import {switchGroup} from '../game/groupSession';
 import type {Skin} from '../game/skins';
 
 type Card = {id:number; rank:number; suit:number};
@@ -124,8 +123,6 @@ function Board({state,busy,connected,send,width,height}:TableProps){
   const {room:r,myId,hand,exchangeView,exchangeResult}: {room:Room;myId:string;hand:Card[];exchangeView?:ExchangeView|null;exchangeResult?:ExchangeResult|null}=state;
   const [picked,setPicked]=useState<number[]>([]);
   const [notice,setNotice]=useState<Action|null>(null);
-  const [leaving,setLeaving]=useState(false);
-  const [moveError,setMoveError]=useState('');
   const {reduced}=useArcade();
   const motion=useRef(new Animated.Value(1)).current;
   const deal=useRef(new Animated.Value(1)).current;
@@ -146,7 +143,7 @@ function Board({state,busy,connected,send,width,height}:TableProps){
   const matching=hand.filter(c=>c.rank===run[0]?.rank);
   const cut=r.phase==='playing'&&!!pile&&pile.cards.length!==3&&run.length>0&&matching.length+run.length===4&&matching.length>0;
   const chosen=hand.filter(c=>picked.includes(c.id));
-  const enabled=connected&&!busy&&!leaving;
+  const enabled=connected&&!busy;
   const legal=turn&&chosen.length>0&&(
     cut&&chosen.length===matching.length&&chosen[0].rank===matching[0].rank||
     (!blocked||chosen[0].rank===restriction?.rank)&&(!pile||chosen.length===pile.cards.length&&chosen[0].rank>=pile.cards[0].rank)
@@ -272,12 +269,6 @@ function Board({state,busy,connected,send,width,height}:TableProps){
     if(r.players.length>=4&&i===r.players.length-2)return 'Vice-trou du cul';
     return 'Neutre';
   }
-  async function returnToSalon(){
-    setLeaving(true);
-    setMoveError('');
-    try { await switchGroup('president',r.code,'salon'); }
-    catch(e){setMoveError(e instanceof Error?e.message:'Retour impossible.');setLeaving(false);}
-  }
   function seatPoint(id:string){
     if(id===myId)return {x:width/2,y:tableH+localH/2};
     const topIndex=top.findIndex(p=>p.id===id);
@@ -355,9 +346,7 @@ function Board({state,busy,connected,send,width,height}:TableProps){
     {r.hostId===myId?<View style={{flexDirection:'row',justifyContent:'center',gap:4}}>
       {actionButton('Manche suivante',r.canContinue??r.order.length===r.players.length,A.green,()=>send('nextRound'))}
       {actionButton('Nouvelle partie',r.players.length>=2,accent,()=>send('newGame'))}
-      {actionButton('Retour au salon',true,A.violet,()=>void returnToSalon())}
     </View>:<Text style={[a.body,{textAlign:'center'}]}>L’hôte choisit la suite.</Text>}
-    {!!moveError&&<Text style={[a.label,{color:A.red}]}>{moveError}</Text>}
   </Animated.View>;
 
   return <View testID="president-table" style={{flex:1,gap:3}}>

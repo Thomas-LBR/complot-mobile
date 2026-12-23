@@ -2,7 +2,7 @@ import BangMarket from '../components/BangMarket';
 import SkinAvatar from '../components/SkinAvatar';
 import ArcadeLobby from '../components/ArcadeLobby';
 import ArcadeEntry from '../components/ArcadeEntry';
-import {ArcadeBackdrop,ArcadeButton} from '../components/ArcadeUI';
+import {ArcadeBackdrop} from '../components/ArcadeUI';
 import {arcadeStyles as arcade} from '../game/arcade';
 import RoomControls from '../components/RoomControls';
 import React,{useEffect,useState} from 'react';
@@ -17,7 +17,6 @@ import BangEffects, { BangActionToast, Point, useBangEffects } from '../componen
 import BangPiles from '../components/BangPiles';
 import {Chip,Pocket,p as ui} from '../components/PlayTools';
 import { Sheet } from '../components/BangSheet';
-import BangArt from '../components/BangArt';
 import {BangPlayer,ROLE_HELP,useBang} from '../game/bang';
 import {sansBold,serif} from '../game/theme';
 
@@ -71,7 +70,7 @@ export default function Bang(){
  useEffect(()=>{setVictim(null)},[targeting,r?.phase]);
  const onMarket=a?.type==='market';
  const seatHeight=Math.min(140,Math.max(47,onMarket?(tableSize.height-112)/2:(tableSize.height-66)/2.8));
- return <SafeAreaView style={[s.page,(!r||r.phase==='waiting')&&arcade.page]}>{(!r||r.phase==='waiting')?<ArcadeBackdrop/>:<LinearGradient colors={['#F9E9C6','#ECCD91']} style={StyleSheet.absoluteFill}/>}<RoomControls error={e.error} match={r} phase={r?.phase} gameId="bang" onRestart={r?.phase==='finished'?()=>e.send('rematch'):undefined} code={r?.code} players={r?.players} hostId={r?.hostId} myId={e.state?.myId} connected={e.connected} busy={e.busy} onLeave={()=>e.send('leave')} onRemove={id=>e.send('remove',{id})} continues/>
+ return <SafeAreaView style={[s.page,(!r||r.phase==='waiting')&&arcade.page]}>{(!r||r.phase==='waiting')?<ArcadeBackdrop/>:<LinearGradient colors={['#F9E9C6','#ECCD91']} style={StyleSheet.absoluteFill}/>}<RoomControls onRules={()=>setHelp(true)} error={e.error} match={r} phase={r?.phase} gameId="bang" onRestart={r?.phase==='finished'?()=>e.send('rematch'):undefined} code={r?.code} players={r?.players} hostId={r?.hostId} myId={e.state?.myId} connected={e.connected} busy={e.busy} onLeave={()=>e.send('leave')} onRemove={id=>e.send('remove',{id})} continues/>
  {r&&me&&r.phase==='playing'?<View style={[ui.stage,{maxWidth:1440,padding:6}]}>
   {short&&effects.event&&!a?<BangActionToast inline event={effects.event} players={r.players}/>:<Text numberOfLines={1} adjustsFontSizeToFit style={[ui.title,{color:palette.text,fontFamily:serif,fontSize:short?16:19}]}>{headline}</Text>}
   <View style={{flex:1,minHeight:0,flexDirection:side?'row':'column',gap:6}}>
@@ -105,7 +104,7 @@ export default function Bang(){
     <View style={ui.row}>
      <Chip label={hidden?'Voir':'Masquer'} onPress={()=>{setHidden(!hidden);setSelected([])}}/>
      <Pocket label={hidden||handWidth<315?'Rôle':e.state?.role||'Rôle'}><Text style={ui.small}>{e.state?.role} · {ROLE_HELP[e.state?.role||'']}</Text><Text style={ui.small}>{me.character?.name} · {me.character?.description}</Text></Pocket>
-     <Chip label="Règles" onPress={()=>setHelp(true)}/>
+
      {!!card&&!hidden&&<Pocket label="Effet"><Text style={ui.small}>{card.name} · {card.description}</Text></Pocket>}
     </View>
     <View style={[ui.wrap,{rowGap:10,paddingTop:5}]}>{hand.slice(shown*capacity,(shown+1)*capacity).map(c=><BangCard key={c.id} card={c} small={wide} compact={!wide} hidden={hidden} selected={selected.includes(c.id)} onPress={()=>select(c.id)}/>)}</View>
@@ -119,7 +118,6 @@ export default function Bang(){
   </View>
   <Sheet visible={answer&&!!responsePanel} onClose={()=>setAnswer(false)} title={headline} subtitle={subline}>{responsePanel}</Sheet>
  </View>:<ScrollView contentContainerStyle={{padding:wide?24:12,gap:14,width:'100%',maxWidth:1440,alignSelf:'center'}} keyboardShouldPersistTaps="handled">
- {(!r||r.phase==='waiting')?<View style={[arcade.row,{justifyContent:'flex-end'}]}><ArcadeButton label="RÈGLES" secondary onPress={()=>setHelp(true)}/></View>:<View style={s.header}><View><View style={{flexDirection:'row',alignItems:'center',gap:6}}><BangArt size={48}/><Text style={{fontFamily:serif,color:palette.text,fontSize:40}}>BANG!</Text></View><Text style={s.eyebrow}>LE SALOON DES FILOUS</Text></View><View style={[s.wrap,{justifyContent:'flex-end',flex:1}]}><Text accessibilityLabel={e.connected?'Connecté':'Connexion en cours'} style={{color:e.connected?'#286F6B':palette.gold,fontSize:11}}>{e.connected?'● En ligne':'○ Connexion…'}</Text><ArcadeButton label="RÈGLES" secondary onPress={()=>setHelp(true)}/></View></View>}
 
  {!r?<ArcadeEntry gameId="bang" name={name} code={code} join={join} onName={setName} onCode={setCode} onJoin={setJoin} connected={e.connected} busy={e.busy} onSubmit={()=>send(join?'join':'create',{name:name.trim(),code})}/>:<>
  {r.phase!=='waiting'&&<View style={[s.signal,{borderColor:a?'#BC5737':'#493022'}]}><Text style={s.eyebrow}>{r.code} · {r.phase==='waiting'?'SALLE PRIVÉE':'TOUR '+r.turn}</Text><Text accessibilityRole="header" style={s.title}>{headline}</Text><Text style={s.body}>{subline}</Text></View>}

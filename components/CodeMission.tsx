@@ -2,7 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {KeyboardAvoidingView,Platform,StyleSheet,TextInput,View,useWindowDimensions} from 'react-native';
 import {ARCADE as A,arcadeStyles as a} from '../game/arcade';
 import type {CNState,Team} from '../game/codenames';
-import {ArcadeDialog,NextGame} from './RoomParty';
+import {ArcadeDialog} from './RoomParty';
 import {ArcadeButton} from './ArcadeUI';
 import {duration,useServerTime} from './MatchJournal';
 import {useValidation} from './Feedback';
@@ -74,7 +74,7 @@ function Caption({r,active,duo}:{r:Room;active:Team|null;duo:boolean}){
   <Text numberOfLines={1} style={[s.small,{color:message?A.gold:A.muted}]}>{message||(by?'Indice de '+by.name:'Feu vert à l’équipe active')}</Text>
  </View>;
 }
-export default function CodeMission({state,send,locked,error,clearError,onRules}:GameProps&{error:string;clearError:()=>void;onRules:()=>void}){
+export default function CodeMission({state,send,locked,error,clearError}:GameProps&{error:string;clearError:()=>void}){
  const {room:r,myId,privateKey}=state;
  const me=r.players.find(p=>p.id===myId)!;
  const {width,height}=useWindowDimensions();
@@ -135,7 +135,6 @@ export default function CodeMission({state,send,locked,error,clearError,onRules}
    {duo&&<Text style={a.body}>{r.innocent} témoins · {r.closed} affaires classées {r.remaining?.redDone?' · A terminé':''}{r.remaining?.blueDone?' · B terminé':''}</Text>}
    {r.players.map(p=><View key={p.id} style={[s.row,winners.includes(p)&&{backgroundColor:'#40334A',padding:5}]}><SkinAvatar skin={p.skin} size={28}/><Text style={[a.label,{color:ink[p.team??'green']}]}>{winners.includes(p)?'★ ':''}{p.name} · {duo?(p.team==='red'?'A':'B'):p.role==='spy'?'Espion':'Agent'}{p.connected?'':' · absent'}</Text></View>)}
    {canMark&&!end&&<Chip label="Déclarer l’indice invalide" onPress={()=>open('penalty')}/>}
-   <Chip label="Règles" onPress={()=>{close();onRules();}}/>
  </View>;
  return <View testID="code-mission" style={[s.play,{padding:small||side?5:12,gap:side||small?5:10,flexDirection:side?'row':'column'}]}>
    {!side&&<View style={[!small&&s.row,{gap:5}]}>
@@ -147,7 +146,7 @@ export default function CodeMission({state,send,locked,error,clearError,onRules}
      {side&&<>{teams}{clue}</>}
      {end?<View style={{gap:4}}>
        <Text style={[s.label,{color:A.gold}]} numberOfLines={1}>{r.reason} {winners.map(p=>p.name).join(' · ')}</Text>
-       <View style={s.wrap}><Chip label="Bilan" onPress={()=>open('info')}/><NextGame gameId="codenames" code={r.code} host={host} players={r.players.length} disabled={locked} onReplay={()=>send('rematch')}/></View>
+       <View style={s.wrap}><Chip label="Bilan" onPress={()=>open('info')}/></View>
      </View>:buttons}
    </View>
    {modal==='clue'&&state.canClue&&<Composer state={state} locked={locked} send={send} close={close} clearError={clearError} error={error}/>}

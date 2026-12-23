@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {Modal,Pressable,ScrollView,StyleSheet,View} from 'react-native';
+import {Animated,Platform,Modal,Pressable,ScrollView,StyleSheet,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
+import {useArcade} from './ArcadeUI';
 import Text from './Text';
 import {ARCADE as A,arcadeStyles as a} from '../game/arcade';
 
@@ -51,32 +52,53 @@ function wall(at:number){
   const date=new Date(at);
   return [date.getHours(),date.getMinutes(),date.getSeconds()].map(v=>String(v).padStart(2,'0')).join(':');
 }
+function LogRow({entry:e,mini,latest}:{entry:Entry;mini:boolean;latest:boolean}){
+  const {reduced}=useArcade();
+  const [icon,color]=marker(e);
+  const enter=useRef(new Animated.Value(latest&&!reduced?0:1)).current;
+  useEffect(()=>{
+    if(reduced||!latest){enter.setValue(1);return;}
+    const anim=Animated.timing(enter,{toValue:1,duration:190,useNativeDriver:Platform.OS!=='web'});
+    anim.start();return ()=>anim.stop();
+  },[enter,reduced,latest]);
+  return <Animated.View testID={'event-'+e.id} style={{paddingLeft:7,borderLeftWidth:2,borderColor:color,gap:3,
+    opacity:enter,transform:[{translateY:enter.interpolate({inputRange:[0,1],outputRange:[-6,0]})}]}}>
+    <Text style={{fontFamily:A.mono,fontSize:mini?10:12,color}}>{icon} {duration(e.elapsed??0)}
+      {!mini&&e.at?'   ·   '+wall(e.at)+'   ·   '+(e.actorId?'JOUEUR':'TABLE'):''}</Text>
+    <Text style={{fontFamily:icon==='★'||icon==='!'?A.bold:A.font,fontSize:mini?11:14,color:icon==='★'?A.gold:A.text}}>{e.text}</Text>
+  </Animated.View>;
+}
 export function LogList({data,mini=false}:{data:Timeline;mini?:boolean}) {
-  const ref=useRef<ScrollView>(null),following=useRef(true);
+  const ref=useRef<ScrollView>(null);
   const [behind,setBehind]=useState(false);
-  const go=()=>{following.current=true;setBehind(false);ref.current?.scrollToEnd({animated:false});};
+  const entries=[...(data.history??[])].reverse();
+  const first=entries[0]?.id;
+  const ended=data.clock?.endedAt;
+  // Anchor the previous first row, even when the server trims the tail.
+  const anchor=useRef<{id:number;top:number}|null>(null);
+  React.useLayoutEffect(()=>{
+    if(Platform.OS!=='web'||!ref.current)return;
+    const node=ref.current.getScrollableNode() as HTMLElement;
+    node.style.setProperty('overflow-anchor','none');
+    node.style.setProperty('overscroll-behavior','contain');
+    const row=(id:number)=>node.querySelector<HTMLElement>('[data-testid="event-'+id+'"]');
+    const old=anchor.current;
+    const prior=old&&row(old.id);
+    if(old&&prior&&node.scrollTop>6)node.scrollTop+=prior.offsetTop-old.top;
+    else node.scrollTop=0;
+    anchor.current=first===undefined?null:{id:first,top:row(first)?.offsetTop??0};
+  },[first,ended]);
+  const go=()=>{setBehind(false);ref.current?.scrollTo({y:0,animated:false});};
   return <View style={{flex:1,minHeight:0}}>
-    <ScrollView testID="match-log" ref={ref} scrollEventThrottle={32} nestedScrollEnabled
-      maintainVisibleContentPosition={{minIndexForVisible:0}}
-      onScroll={({nativeEvent:n})=>{
-        const near=n.contentSize.height-n.layoutMeasurement.height-n.contentOffset.y<20;
-        following.current=near;
-        setBehind(!near);
-      }}
-      onContentSizeChange={()=>{if(following.current)ref.current?.scrollToEnd({animated:false});}}
+    <ScrollView testID="match-log" ref={ref} scrollEventThrottle={16} nestedScrollEnabled
+      maintainVisibleContentPosition={Platform.OS==='web'?undefined:{minIndexForVisible:0,autoscrollToTopThreshold:6}}
+      onScroll={({nativeEvent:n})=>setBehind(n.contentOffset.y>6)}
       contentContainerStyle={{paddingVertical:5,gap:mini?5:9}}>
+      {data.clock&&ended!=null&&!mini&&<Text style={s.system}>{duration(ended-data.clock.startedAt-data.clock.pausedMs)}   ·   {wall(ended)}   ◆   Fin de partie</Text>}
+      {entries.map((e,i)=><LogRow key={e.id} entry={e} mini={mini} latest={!i&&!behind}/>)}
       {data.clock&&!mini&&<Text style={s.system}>00:00   ·   {wall(data.clock.startedAt)}   ◆   Début de partie</Text>}
-      {data.history?.map(e=>{
-        const [icon,color]=marker(e);
-        return <View key={e.id} style={{paddingLeft:7,borderLeftWidth:2,borderColor:color,gap:3}}>
-          <Text style={{fontFamily:A.mono,fontSize:mini?10:12,color}}>{icon} {duration(e.elapsed??0)}
-            {!mini&&e.at?'   ·   '+wall(e.at)+'   ·   '+(e.actorId?'JOUEUR':'TABLE'):''}</Text>
-          <Text style={{fontFamily:icon==='★'||icon==='!'?A.bold:A.font,fontSize:mini?11:14,color:icon==='★'?A.gold:A.text}}>{e.text}</Text>
-        </View>;
-      })}
-      {data.clock?.endedAt!=null&&!mini&&<Text style={s.system}>{duration(data.clock.endedAt-data.clock.startedAt-data.clock.pausedMs)}   ·   {wall(data.clock.endedAt)}   ◆   Fin de partie</Text>}
     </ScrollView>
-    {behind&&<Pressable accessibilityRole="button" onPress={go} style={s.follow}><Text style={a.label}>↓ Dernières actions</Text></Pressable>}
+    {behind&&<Pressable accessibilityRole="button" onPress={go} style={s.follow}><Text style={[a.label,{fontSize:mini?10:13}]}>↑ Dernières actions</Text></Pressable>}
   </View>;
 }
 export function JournalButton({data,small}:{data:Timeline;small:boolean}) {

@@ -3,7 +3,6 @@ import { Modal, Platform, Share, useWindowDimensions, ScrollView, StyleSheet, Vi
 import Svg, { Path, Rect } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ARCADE as A, ArcadeGameId, arcadeGame, arcadeStyles as a } from '../game/arcade';
-import { switchGroup } from '../game/groupSession';
 import { inviteOrigin } from '../game/inviteLinks';
 import { ArcadeButton } from './ArcadeUI';
 import Text from './Text';
@@ -63,8 +62,7 @@ function InviteQR({ url }: { url: string }) {
   );
 }
 
-export function InviteRoom({ gameId, code }: { gameId?: ArcadeGameId; code: string }) {
-  const [open, setOpen] = useState(false);
+export function InviteRoom({ gameId, code, onClose }: { gameId?: ArcadeGameId; code: string; onClose:()=>void }) {
   const [feedback, setFeedback] = useState('');
   const game = gameId ? arcadeGame(gameId) : {accent:A.green};
   const origin = inviteOrigin();
@@ -82,49 +80,27 @@ export function InviteRoom({ gameId, code }: { gameId?: ArcadeGameId; code: stri
     }
   };
 
-  return (
-    <>
-      <ArcadeButton label="INVITER · LIEN / QR" compact color={game.accent} onPress={() => {
-        setFeedback('');
-        setOpen(true);
-      }}/>
-      <ArcadeDialog title="Inviter au salon" open={open} onClose={() => setOpen(false)}>
-        {open && <InviteQR url={url}/>}
-        <Text style={a.body}>Scanne le QR code avec ton téléphone ou partage le lien. Le code du salon sera déjà rempli.</Text>
-        <Text selectable style={s.link}>{url}</Text>
-        {!!feedback && <Text accessibilityLiveRegion="polite" style={a.body}>{feedback}</Text>}
-        <ArcadeButton label={Platform.OS === 'web' ? 'COPIER LE LIEN' : 'PARTAGER LE LIEN'} color={game.accent} onPress={share}/>
-      </ArcadeDialog>
-    </>
-  );
-}
-
-export function NextGame({ gameId, code, host, disabled, onReplay }: {
-  gameId: ArcadeGameId; code: string; players: number; host: boolean; disabled: boolean; onReplay?: () => void;
-}) {
-
-  const [busy,setBusy] = useState(false);
-  const [error,setError] = useState('');
-  async function back() {
-    setBusy(true);
-    setError('');
-    try { await switchGroup(gameId,code,'salon'); }
-    catch (e) { setError(e instanceof Error ? e.message : 'Retour impossible. Réessaie.'); }
-    finally { setBusy(false); }
+  async function copyCode(){
+    try{
+      if(Platform.OS==='web'){await navigator.clipboard.writeText(code);setFeedback('Code copié !');}
+      else await Share.share({message:code});
+    }catch{setFeedback('Sélectionne le code pour le copier.');}
   }
-  if (!host) return onReplay ? <Text style={a.body}>L’hôte choisit la suite pour le groupe.</Text> : null;
-  return <View style={onReplay ? s.next : undefined}>
-    <View style={a.row}>
-      {onReplay && <ArcadeButton label="REJOUER" compact color={arcadeGame(gameId).accent} disabled={disabled||busy} onPress={onReplay}/>}
-      <ArcadeButton label="RETOUR AU SALON" compact secondary disabled={disabled||busy} onPress={back}/>
+  return <ArcadeDialog title="Inviter au salon" open onClose={onClose}>
+    <View style={[a.row,{justifyContent:'space-between'}]}>
+      <Text selectable style={{fontFamily:A.mono,fontSize:23,letterSpacing:3,color:game.accent}}>{code}</Text>
+      <ArcadeButton label={Platform.OS==='web'?'COPIER LE CODE':'PARTAGER LE CODE'} compact secondary onPress={copyCode}/>
     </View>
-    {!!error && <Text style={a.error}>{error}</Text>}
-  </View>;
+    <ArcadeButton label={Platform.OS==='web'?'COPIER LE LIEN':'PARTAGER LE LIEN'} compact color={game.accent} onPress={share}/>
+    {!!feedback&&<Text accessibilityLiveRegion="polite" style={a.label}>{feedback}</Text>}
+    <InviteQR url={url}/>
+    <Text selectable style={s.link}>{url}</Text>
+  </ArcadeDialog>;
 }
 const s = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: '#090A18DD', padding: 16, justifyContent: 'center' },
   dialog: { alignSelf: 'center', width: '100%', maxWidth: 480, maxHeight: '90%', backgroundColor: A.panel, borderWidth: 2, borderColor: A.line, padding: 16 },
   qr: { width: '100%', maxWidth: 260, aspectRatio: 1, alignSelf: 'center', backgroundColor: 'white' },
   link: { ...a.body, padding: 10, backgroundColor: A.inset, color: A.blue },
-  next: { paddingHorizontal: 10, paddingVertical: 8, backgroundColor: A.panel, borderBottomWidth: 1, borderColor: A.line },
+
 });

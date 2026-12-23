@@ -1,9 +1,10 @@
-import {Chip,Pocket,p as play} from '../components/PlayTools';
+import {ArcadeDialog} from '../components/RoomParty';
+import {Chip,p as play} from '../components/PlayTools';
 import React, { useState } from 'react';
 import { ScrollView, View, Pressable, useWindowDimensions } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArcadeBackdrop, ArcadeButton, ArcadePanel } from '../components/ArcadeUI';
+import { ArcadeBackdrop, ArcadeButton } from '../components/ArcadeUI';
 import ArcadeEntry from '../components/ArcadeEntry';
 import ArcadeLobby from '../components/ArcadeLobby';
 import RoomControls from '../components/RoomControls';
@@ -31,14 +32,13 @@ export default function Shot() {
     <ArcadeButton label={label} color={accent} secondary={secondary} disabled={disabled} onPress={()=>game.send(event,data)}/>;
 
   return <SafeAreaView style={a.page}><ArcadeBackdrop/>
-    <RoomControls error={game.error} match={r} phase={r?.phase} gameId="shot" code={r?.code} players={r?.players} hostId={r?.hostId} myId={myId} connected={game.connected} busy={game.busy}
+    <RoomControls onRules={()=>setShowRules(true)} error={game.error} match={r} phase={r?.phase} gameId="shot" code={r?.code} players={r?.players} hostId={r?.hostId} myId={myId} connected={game.connected} busy={game.busy}
       onLeave={()=>game.send('leave')} onRemove={id=>game.send('remove',{id})} onRestart={r?.phase==='finished'?()=>game.send('rematch'):undefined}/>
     {r?.phase==='playing'?<View testID="shot-table" style={[play.stage,{flexDirection:height<500?'row':'column'}]}>
       <View style={[play.panel,{flex:height<500?1:undefined,alignItems:'center'}]}>
         <Text style={play.small}>CARTE {r.round} · {r.stage==='public'?'QUESTION PUBLIQUE':state.question?'POUR TES YEUX':'QUESTION SECRÈTE'}</Text>
         <Text style={[play.title,{color:accent}]}>{state.question||(r.stage==='pick'?playerName(r.reader)+' lit la carte…':playerName(r.reader)+' a désigné '+playerName(r.target)+'.')}</Text>
         {r.target&&<Text style={play.small}>{myId===r.target?'Tu es la personne désignée.':'Personne désignée · '+playerName(r.target)}</Text>}
-        <Pocket label="Règles"><Text style={a.body}>{rules}</Text></Pocket>
       </View>
       <View style={{flex:height<500?1:undefined,gap:6,justifyContent:'center'}}>
         {r.stage==='pick'&&myId===r.reader&&<>
@@ -61,14 +61,14 @@ export default function Shot() {
         </View>
       </View>
     </View>:<ScrollView contentContainerStyle={a.container} keyboardShouldPersistTaps="handled">
-      <View style={[a.row,{justifyContent:'space-between'}]}><Text style={a.heading}>À qui le shot ?</Text>
-        <ArcadeButton label={showRules?'FERMER LES RÈGLES':'RÈGLES'} secondary compact onPress={()=>setShowRules(!showRules)}/></View>
-      {showRules&&<ArcadePanel><Text style={a.body}>{rules}</Text></ArcadePanel>}
+
 
       {!r?<ArcadeEntry gameId="shot" name={name} code={code} join={join} onName={setName} onCode={setCode} onJoin={setJoin} connected={game.connected} busy={game.busy}
         onSubmit={()=>game.send(join?'join':'create',{name,code})}/>:
       r.phase==='waiting'?<ArcadeLobby gameId="shot" code={r.code} players={r.players} myId={myId} hostId={r.hostId} connected={game.connected} busy={game.busy}
         onReady={()=>game.send('ready')} onStart={()=>game.send('start')} onSkin={skin=>game.send('skin',{skin})}><Text style={a.body}>{rules}</Text></ArcadeLobby>:
       <Text style={a.heading}>Partie terminée</Text>}
-    </ScrollView>}</SafeAreaView>;
+    </ScrollView>}
+    {showRules&&<ArcadeDialog open title="À qui le shot ?" onClose={()=>setShowRules(false)}><Text style={a.body}>{rules}</Text></ArcadeDialog>}
+  </SafeAreaView>;
 }
