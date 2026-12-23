@@ -12,8 +12,8 @@ import {useSecretRoom} from '../game/undercover';
 
 type Standing={id:string;name:string;won:number;bid:number|null;lives:number;loss:number};
 export type TableProps = ReturnType<typeof useSecretRoom> & {width:number;height:number};
-export default function MatchTable({id,rules,Board}:{
-  id:'skyjo'|'president'|'tarot';rules:string;Board:React.ComponentType<TableProps>
+export default function MatchTable({id,rules,Board,Settings}:{
+  id:'skyjo'|'president'|'tarot'|'signal';Settings?:React.ComponentType<ReturnType<typeof useSecretRoom>>;rules:string;Board:React.ComponentType<TableProps>
 }){
  const e=useSecretRoom(id), r=e.state?.room, myId=e.state?.myId, game=arcadeGame(id);
  const [name,setName]=useState(''),[code,setCode]=useState(''),[join,setJoin]=useState(false),[help,setHelp]=useState(false),[scores,setScores]=useState(false);
@@ -56,8 +56,9 @@ export default function MatchTable({id,rules,Board}:{
    {!r?<ArcadeEntry gameId={id} name={name} code={code} join={join} onName={setName} onCode={setCode} onJoin={setJoin}
      connected={e.connected} busy={e.busy} onSubmit={()=>send(join?'join':'create',{name,code})}/>:
    <ArcadeLobby gameId={id} code={r.code} players={r.players} hostId={r.hostId} myId={myId} connected={e.connected}
-     busy={e.busy} onReady={()=>send('ready')} onStart={()=>send('start')} onSkin={skin=>send('skin',{skin})}>
+     settingsKey={String(r.seconds??'')} busy={e.busy} onReady={()=>send('ready',id==='signal'?{readyAt:r.revision}:{})} onStart={()=>send('start')} onSkin={skin=>send('skin',{skin})}>
      <Text style={a.body}>{game.min} à {game.max} joueurs · {game.pitch}</Text>
+     {Settings&&<Settings {...e}/> }
    </ArcadeLobby>}
  </ScrollView>}
  </SafeAreaView>;

@@ -7,7 +7,15 @@ const glyphs:Record<string,string>={A:'01110100011000111111100011000110001',B:'1
 export function PixelTitle({text,color='#FFF0D5',height=28}:{text:string;color?:string;height?:number}){const word=text.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');return <View accessible accessibilityRole="header" accessibilityLabel={text} style={{height,width:'100%'}}><Svg accessible={false} width="100%" height="100%" viewBox={`0 0 ${Math.max(1,word.length*6-1)} 7`} preserveAspectRatio="xMinYMid meet">{[...word].flatMap((c,i)=>[...(glyphs[c]||'')].map((v,j)=>v==='1'?<Rect key={i+'-'+j} x={i*6+j%5} y={Math.floor(j/5)} width={1} height={1} fill={color}/>:null))}</Svg></View>}
 export function PixelAvatar({seed,color,size=44}:{seed:string;color:string;size?:number}){let n=0;for(const c of seed)n=(n*31+c.charCodeAt(0))>>>0;return <Svg accessible={false} width={size} height={size} viewBox="0 0 12 12"><Rect width={12} height={12} fill="#101127"/><Path d="M3 2H9V3H10V9H9V10H3V9H2V3H3Z" fill={color}/><Rect x={3} y={2} width={6} height={2} fill={n%2?'#554274':'#24243B'}/><Rect x={4} y={5} width={1} height={2} fill="#121124"/><Rect x={7} y={5} width={1} height={2} fill="#121124"/><Rect x={5} y={8} width={2} height={1} fill="#121124"/><Rect x={3} y={10} width={6} height={2} fill={color}/></Svg>}
 export default function PixelArt({game,accent}:{game:ArcadeGameId;accent:string}){return <Svg accessible={false} width="100%" height="100%" viewBox="0 0 160 112" preserveAspectRatio="xMidYMid slice"><Rect width={160} height={112} fill="#111329"/>{Array.from({length:18},(_,i)=><Rect key={i} x={(i*37+7)%157} y={(i*19+5)%75} width={i%3===0?2:1} height={i%3===0?2:1} fill={i%2?accent:'#FFFFFF'} opacity={.45}/>)}
-{game==='tarot'?<>
+{game==='signal'?<>
+ <Path d="M0 22H32L48 38H102L118 22H160M0 82H29L45 66H113L131 84H160M0 57H160" stroke="#1B605E" strokeWidth="3" fill="none"/>
+ <Path d="M0 34H20Q39 34 39 52T58 70H126Q140 70 140 94V112" fill="none" stroke="#FF598E" strokeWidth="6"/>
+ <Path d="M0 108V91H31Q44 91 44 76V51H124Q138 51 138 38V0" fill="none" stroke={accent} strokeWidth="5"/>
+ <Path d="M49 32L62 19H99L112 32V80L99 93H62L49 80Z" fill="#132139" stroke={accent} strokeWidth="3"/>
+ <Circle cx="80" cy="56" r="26" fill="#080F1D" stroke="#308988" strokeWidth="3"/>
+ <Path d="M68 42H92V70H68ZM70 68L90 44" fill="none" stroke={accent} strokeWidth="5"/>
+ <Path d="M59 13H77M83 13H101M59 99H77M83 99H101" stroke="#FFE29A" strokeWidth="4"/>
+</>:game==='tarot'?<>
  <Rect x={0} y={65} width={160} height={47} fill="#482744"/>
  <Path d="M0 64L34 38L59 63L111 39L160 65V83H0Z" fill="#75405A"/>
  {[-1,0,1].map(i=><G key={i} transform={'translate('+(80+33*i)+' '+(i?58:47)+') rotate('+(i*19)+')'}>
