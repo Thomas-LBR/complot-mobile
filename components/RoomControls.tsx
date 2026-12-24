@@ -56,12 +56,12 @@ type Props={
  gameId?:ArcadeGameId;phase?:string;match?:Timeline;error?:string|null;code?:string;players?:Player[];
  hostId?:string;myId?:string|null;connected:boolean;busy?:boolean;onLeave:()=>void;onRemove:(id:string)=>void;
  onRestart?:()=>void;continues?:boolean;onRules?:()=>void;onScores?:()=>void;onSettings?:()=>void;
- onSkin?:(skin:Skin)=>void;caption?:string;
+ onSkin?:(skin:Skin)=>void;caption?:string;compactMembers?:boolean;
 };
 type Panel='menu'|'players'|'invite'|'leave'|null;
 
 export default function RoomControls({gameId,phase,match,error,code,players=[],hostId,myId,connected,busy,
- onLeave,onRemove,onRestart,continues=false,onRules,onScores,onSettings,onSkin,caption}:Props){
+ onLeave,onRemove,onRestart,continues=false,onRules,onScores,onSettings,onSkin,caption,compactMembers}:Props){
  const [panel,setPanel]=useState<Panel>(null),[remove,setRemove]=useState<string|null>(null);
  const [moving,setMoving]=useState(false),[issue,setIssue]=useState('');
  const [leaving,setLeaving]=useState(false);
@@ -87,7 +87,7 @@ export default function RoomControls({gameId,phase,match,error,code,players=[],h
  }
  const title=game?.title??'Salon';
  const showRules=onRules&&(medium||!code);
- const showPlayers=code&&medium;
+ const showPlayers=code&&medium&&!compactMembers;
  const finalButtons=!!onRestart&&host&&canBack;
  const showScores=onScores&&(!finalButtons||width>=400);
  const audio=Platform.OS==='web';
@@ -113,9 +113,20 @@ export default function RoomControls({gameId,phase,match,error,code,players=[],h
    {onRestart&&host&&<Tool icon="rotate-ccw" title="REJOUER" label={width>=350?'Rejouer':undefined} primary disabled={disabled} action={onRestart}/>}
    {code&&<Tool icon="menu" title="Menu du salon" label={labels?'Menu':undefined} action={()=>setPanel('menu')}/>}
   </View>
+  {compactMembers&&code&&<Pressable accessibilityRole="button" accessibilityLabel="Joueurs" onPress={()=>setPanel('players')}
+    style={{flexDirection:'row',minHeight:45,alignItems:'center',paddingHorizontal:10,gap:5}}>
+    <Text style={{fontFamily:A.mono,fontSize:12,color:A.blue,flex:1}}>CATALOGUE</Text>
+    {[...players].sort((a,b)=>Number(b.id===hostId)-Number(a.id===hostId)).slice(0,5).map(p=>
+     <View key={p.id}><SkinAvatar size={24} skin={p.skin}/>
+      {p.id===hostId&&<Text style={{position:'absolute',top:-11,left:5,fontSize:13,color:A.gold}}>♛</Text>}
+      <View style={{position:'absolute',bottom:-1,right:-2,borderWidth:1,borderColor:A.bg,width:9,height:9,borderRadius:6,backgroundColor:p.connected?A.green:A.red}}/>
+     </View>)}
+    <Text style={[s.buttonText,{color:A.text}]}>{players.length>5?'+'+(players.length-5):players.length}</Text>
+    <Feather name="users" size={16} color={A.text}/>
+   </Pressable>}
   {panel==='menu'&&code&&<ArcadeDialog title={'Salon '+code} open onClose={close}>
    {onSkin&&waiting&&<SkinPicker value={players.find(p=>p.id===myId)?.skin} disabled={disabled} onChange={onSkin}/>}
-   {!showPlayers&&menuItem('Joueurs','users',()=>setPanel('players'))}
+   {!compactMembers&&!showPlayers&&menuItem('Joueurs','users',()=>setPanel('players'))}
    {onRules&&!showRules&&menuItem('Règles','book-open',onRules)}
    {onScores&&!showScores&&menuItem('Scores','bar-chart-2',onScores)}
    {!wide&&audio&&menuItem(sound?'Couper le son':'Activer le son',sound?'volume-2':'volume-x',toggleSound)}

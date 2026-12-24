@@ -9,6 +9,7 @@ import {PixelTitle} from '../components/PixelArt';
 import {ArcadeBackdrop,ArcadeButton,useArcade,useArcadeWidth} from '../components/ArcadeUI';
 import {ARCADE as A,GAME_CATALOG,arcadeStyles as a} from '../game/arcade';
 
+import MiniHall,{lastSelection} from '../components/MiniHall';
 import ArcadeCabinet from '../components/ArcadeCabinet';
 import RoomControls from '../components/RoomControls';
 import SkinAvatar from '../components/SkinAvatar';
@@ -25,12 +26,17 @@ export default function Salon(){
  const join=params.mode==='join'||!!params.code;
  const [name,setName]=useState(''),[code,setCode]=useState((params.code||'').toUpperCase());
  const [selected,setSelected]=useState(0),[moving,setMoving]=useState(false),[error,setError]=useState('');
- const scroll=useRef<ScrollView>(null),pageScroll=useRef<ScrollView>(null),selectionY=useRef(0);
- const width=useArcadeWidth(),mobile=width<700,cabinetWidth=mobile?Math.min(280,width-74):268;
+ const pageScroll=useRef<ScrollView>(null),selectionY=useRef(0);
+ const width=useArcadeWidth(),mobile=width<960,cabinetWidth=268;
  const {reduced,beep}=useArcade(),game=GAME_CATALOG[selected];
  const {state,connected,busy,send,error:issue}=useSecretRoom('salon');
  const room=state?.room,players:Member[]=room?.players||[];
  const host=!!room&&room.hostId===state.myId,disabled=busy||!connected||moving;
+ React.useEffect(()=>{if(room?.code)setSelected(lastSelection(room.code))},[room?.code]);
+ const select=(index:number)=>{
+  setSelected(index);setError('');
+  if(host&&connected&&!busy)send('preview',{game:GAME_CATALOG[index].id});
+ };
  async function choose(){
    setMoving(true);setError('');beep('launch');
    try {await switchGroup('salon',room.code,game.id);}
@@ -38,9 +44,9 @@ export default function Salon(){
  }
  if(!mounted)return <SafeAreaView style={a.page}><ArcadeBackdrop/></SafeAreaView>;
  return <SafeAreaView style={a.page}><ArcadeBackdrop/>
- <RoomControls onSkin={skin=>send('skin',{skin})} error={issue||error} code={room?.code} players={players} hostId={room?.hostId} myId={state?.myId} connected={connected} busy={busy}
+ <RoomControls compactMembers={mobile&&!!room} onSkin={skin=>send('skin',{skin})} error={issue||error} code={room?.code} players={players} hostId={room?.hostId} myId={state?.myId} connected={connected} busy={busy}
  onLeave={()=>send('leave')} onRemove={id=>send('remove',{id})}/>
- <ScrollView ref={pageScroll} keyboardShouldPersistTaps="handled" contentContainerStyle={[s.content,{paddingHorizontal:16}]}>
+ {mobile&&room?<MiniHall key={room.code} code={room.code} count={players.length} selected={selected} host={host} disabled={disabled} choose={choose} select={select} preview={room.preview}/>:<ScrollView ref={pageScroll} keyboardShouldPersistTaps="handled" contentContainerStyle={[s.content,{paddingHorizontal:16}]}>
 
  {!room?<View style={[a.panel,{width:'100%',maxWidth:490,alignSelf:'center',borderColor:A.violet}]}>
    <PixelTitle text="SALON" height={34} color={A.pink}/>
@@ -62,14 +68,14 @@ export default function Salon(){
  <View style={a.row}>{players.map(p=><View key={p.id} style={[a.row,{backgroundColor:A.panel,padding:8}]}>
  <SkinAvatar size={32} skin={p.skin}/><Text style={a.label}>{p.name}{p.id===room.hostId?' ★ Hôte':''}{!p.connected?' · absent':''}</Text></View>)}</View>
  <Text style={a.body}>{!connected?'Reconnexion…':host?'Choisis une borne puis ouvre sa configuration pour le groupe.':'Explore les jeux pendant que l’hôte choisit la borne.'}</Text>
-<View style={s.section}><Text style={a.eyebrow}>CATALOGUE</Text><Text style={s.hint}>{mobile?'GLISSEZ POUR EXPLORER →':'SÉLECTIONNEZ UNE BORNE'}</Text></View>
- {mobile?<ScrollView ref={scroll} horizontal showsHorizontalScrollIndicator={false} snapToInterval={cabinetWidth+18} decelerationRate="fast" contentContainerStyle={{gap:18,paddingTop:10,paddingRight:width-cabinetWidth-32}} onMomentumScrollEnd={ev=>setSelected(Math.min(GAME_CATALOG.length-1,Math.max(0,Math.round(ev.nativeEvent.contentOffset.x/(cabinetWidth+18)))))}>{GAME_CATALOG.map((g,i)=><ArcadeCabinet key={g.id} game={g} index={i} width={cabinetWidth} selected={i===selected} onSelect={()=>{setSelected(i);scroll.current?.scrollTo({x:i*(cabinetWidth+18),animated:!reduced})}}/>)}</ScrollView>:<View style={s.hall}>{GAME_CATALOG.map((g,i)=><ArcadeCabinet key={g.id} game={g} index={i} width={cabinetWidth} selected={i===selected} onSelect={()=>{setSelected(i);pageScroll.current?.scrollTo({y:Math.max(0,selectionY.current-24),animated:!reduced})}}/>)}</View>}
+<View style={s.section}><Text style={a.eyebrow}>CATALOGUE</Text><Text style={s.hint}>{!host&&room.preview?'★ '+GAME_CATALOG.find(g=>g.id===room.preview)?.title:'SÉLECTIONNEZ UNE BORNE'}</Text></View>
+ <View style={s.hall}>{GAME_CATALOG.map((g,i)=><ArcadeCabinet key={g.id} game={g} index={i} width={cabinetWidth} selected={i===selected} onSelect={()=>{select(i);pageScroll.current?.scrollTo({y:Math.max(0,selectionY.current-24),animated:!reduced})}}/>)}</View>
  <View style={s.dots}>{GAME_CATALOG.map((g,i)=><View key={g.id} style={{width:i===selected?24:6,height:6,backgroundColor:i===selected?g.accent:'#4A3C59'}}/>)}</View>
  <View onLayout={ev=>{selectionY.current=ev.nativeEvent.layout.y}} style={[s.selection,{borderColor:game.accent}]}><View style={{flex:1,minWidth:220,gap:12}}><Text style={[a.eyebrow,{color:game.accent}]}>BORNE {String(selected+1).padStart(2,'0')} · {game.genre}</Text><PixelTitle text={game.marquee} color={game.accent} height={25}/><Text accessibilityRole="header" style={s.pitch}>{game.pitch}</Text><Text style={a.body}>{game.description}</Text><Text style={s.hint}>{game.min}–{game.max} JOUEURS · SALON PRIVÉ</Text></View><View style={{gap:12,width:mobile?'100%':260}}>
  {host?<ArcadeButton label={players.length>game.max?'GROUPE TROP GRAND':'CONFIGURER · '+game.title} color={game.accent} disabled={disabled||players.length>game.max} onPress={choose}/>:<Text style={a.label}>En attente de l’hôte…</Text>}
  {!!error&&<Text style={a.error}>{error}</Text>}
  </View></View></>}
- </ScrollView></SafeAreaView>;
+ </ScrollView>}</SafeAreaView>;
 }
 const s=StyleSheet.create({
   content:{width:'100%',maxWidth:1240,alignSelf:'center',paddingTop:20,paddingBottom:40,gap:22},

@@ -1,55 +1,203 @@
-import {Chip,Pocket,p as play} from '../components/PlayTools';
-import SkinAvatar from '../components/SkinAvatar';
-import ArcadeLobby from '../components/ArcadeLobby';
-import ArcadeEntry from '../components/ArcadeEntry';
-import {ArcadeBackdrop,ArcadeButton} from '../components/ArcadeUI';
-import {arcadeStyles as arcade} from '../game/arcade';
-import RoomControls from '../components/RoomControls';
-import React,{useEffect,useState} from 'react';
-import {Pressable,ScrollView,StyleSheet,TextInput,View,useWindowDimensions} from 'react-native';
+import React,{useEffect,useRef,useState} from 'react';
+import {Platform,Pressable,ScrollView,StyleSheet,TextInput,View,useWindowDimensions} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import {router,useLocalSearchParams} from 'expo-router';
+import {useLocalSearchParams} from 'expo-router';
+import {LinearGradient} from 'expo-linear-gradient';
+import {ARCADE as A,arcadeStyles as a} from '../game/arcade';
+import {ArcadeBackdrop,useArcade} from '../components/ArcadeUI';
+import {ArcadeDialog} from '../components/RoomParty';
+import ArcadeEntry from '../components/ArcadeEntry';
+import ArcadeLobby from '../components/ArcadeLobby';
+import RoomControls from '../components/RoomControls';
+import SkinAvatar from '../components/SkinAvatar';
 import Text from '../components/Text';
-import {Sheet} from '../components/BangSheet';
+import {duration,useServerTime} from '../components/MatchJournal';
 import {useUndercover} from '../game/undercover';
-import {sansBold,serif} from '../game/theme';
-const roles:Record<string,[string,string]>={justice:['Déesse de la Justice','Désignée publiquement, elle tranche les égalités même après son élimination.'],lovers:['Amoureux','Deux partenaires secrets : si l’un est éliminé, l’autre le suit. Dès 5 joueurs.'],mime:['Mr. Meme','À chaque tour, un joueur doit mimer. Jouez ensemble ou avec un appel vidéo.'],revenge:['Vengeuse','À son élimination, elle peut emporter un autre joueur. Dès 5 joueurs.'],duel:['Duellistes','Deux rivaux secrets : le premier éliminé perd 2 points, l’autre en gagne 2. Dès 5 joueurs.'],ghost:['Fantôme','Peut discuter et voter même après son élimination.'],boomerang:['Boomerang','Une fois, les votes qui le placent seul en tête sont renvoyés contre leurs auteurs.'],jester:['Fou de Joie','Gagne 4 points bonus s’il est le premier éliminé par vote.']};
-function Button({label,onPress,disabled=false,secondary=false}:{label:string;onPress:()=>void;disabled?:boolean;secondary?:boolean}){return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({pressed})=>[s.button,secondary&&s.secondary,disabled&&{opacity:.35},pressed&&{transform:[{scale:.98}]}]}><Text style={[s.buttonText,secondary&&{color:'#F5E9FF'}]}>{label}</Text></Pressable>}
-export default function Undercover(){const {height}=useWindowDimensions(),flat=height<510;const e=useUndercover(),params=useLocalSearchParams<{code?:string}>();const [name,setName]=useState(''),[code,setCode]=useState(params.code||''),[join,setJoin]=useState(!!params.code),[reveal,setReveal]=useState(false),[help,setHelp]=useState(false),[quit,setQuit]=useState(false),[input,setInput]=useState(''),[target,setTarget]=useState<string|null>(null);const r=e.state?.room,me=r?.players.find((p:any)=>p.id===e.state?.myId),host=me?.id===r?.hostId,blocked=!e.connected||e.busy||r?.paused,secret=e.state?.secret;
-useEffect(()=>{setTarget(null);setInput('');setReveal(false)},[r?.stage,r?.round,r?.phase]);const send=(event:string,data:Record<string,unknown>={})=>e.send(event,data);const settings=(patch:Record<string,unknown>)=>send('settings',{...r.settings,...patch});const actor=r?.players.find((p:any)=>p.id===(r.stage==='description'?r.speaker:r.pending?.id));const canTarget=r&&((['vote','revote'].includes(r.stage)&&(me?.alive||secret?.special.includes('ghost'))&&!r.voted.includes(me?.id))||(r.stage==='justice'&&me?.id===r.justice)||(r.stage==='revenge'&&r.pending?.id===me?.id));const action=r?.stage==='justice'?'justice':r?.stage==='revenge'?'revenge':'vote';
-return <SafeAreaView style={[s.page,(!r||r.phase==='waiting')&&arcade.page]}>{(!r||r.phase==='waiting')&&<ArcadeBackdrop/>}<RoomControls onRules={()=>setHelp(true)} error={e.error} match={r} phase={r?.phase} gameId="undercover" onRestart={r?.phase==='finished'?()=>e.send('rematch'):undefined} code={r?.code} players={r?.players} hostId={r?.hostId} myId={e.state?.myId} connected={e.connected} busy={e.busy} onLeave={()=>e.send('leave')} onRemove={id=>e.send('remove',{id})} />{r?.phase==='playing'?<View testID="under-table" style={[play.stage,{flexDirection:flat?'row':'column'}]}>
-  <View style={{gap:6,width:flat?'46%':'100%',justifyContent:'center'}}>
-   <Text style={play.title}>{({description:actor?.name+' décrit son mot',discussion:'Discutez : qui vous semble suspect ?',vote:'Vote secret : choisissez un suspect',revote:'Égalité : votez entre les ex æquo',justice:'La Déesse de la Justice tranche',white:actor?.name+' tente le mot des Civils',revenge:actor?.name+' peut se venger'} as any)[r.stage]}</Text>
-   <View style={play.row}>
-    <Chip label="Mon secret" onPress={()=>setReveal(true)}/>
+import {accent,Button,camps,Compare,Data,Flash,person,Player,Room,Rules,Secret,Send,Setup,stamp,valid} from '../components/UndercoverFiles';
 
+function Clock({r}:{r:Room}){
+ const now=useServerTime(r.clock);
+ const left=Math.max(0,Math.ceil(((r.deadline??now)-now)/1000));
+ return <Text style={[s.small,{color:left<6?A.red:A.gold}]}>{left}s</Text>;
+}
+type Props={data:Data;send:Send;locked:boolean};
+function Desk({data,send,locked}:Props){
+ const {room:r,myId,hasVoted,secret}=data;
+ const {beep}=useArcade();
+ const {width:screen}=useWindowDimensions();
+ const [size,measure]=useState({w:345,h:562});
+ const [marks,mark]=useState<Record<string,number>>({});
+ const [panel,open]=useState<string|null>(null);
+ const [suspect,pick]=useState('');
+ const [input,type]=useState('');
+ const [seen,read]=useState(false);
+ const [recent,setRecent]=useState(false);
+ const inFlight=useRef(false);
+ const players=r.players,me=players.find(p=>p.id===myId)!;
+ const done=r.phase==='finished',stage=done?'end':r.stage;
+ const vote=stage==='vote'||stage==='revote';
+ const mine=stage==='description'&&r.speaker===myId;
+ const white=stage==='white'&&r.pending?.id===myId;
+ const justice=stage==='justice'&&r.justice===myId;
+ const revenge=stage==='revenge'&&r.pending?.id===myId;
+ const canVote=vote&&!hasVoted&&(me.alive||secret.special.includes('ghost'));
+ const choosing=canVote||justice||revenge;
+ const actor=stage==='description'?r.speaker:stage==='justice'?r.justice:['revenge','white'].includes(stage)?r.pending?.id:null;
+ const lastPoll=r.polls.at(-1),lastOut=r.eliminations.at(-1);
+ const eventTime=Math.max(lastOut?.at??0,lastPoll?.at??0);
+ const moment=stage+'-'+r.round+'-'+r.speaker+'-'+r.ballot+'-'+actor;
+ useEffect(()=>{pick('');type('');inFlight.current=false},[moment]);
+ useEffect(()=>{if(!locked)inFlight.current=false},[locked]);
+ useEffect(()=>{
+  if(!eventTime)return;
+  const left=4500-(r.clock.serverNow-eventTime);
+  setRecent(left>0);
+  const t=setTimeout(()=>setRecent(false),Math.max(0,left));
+  return ()=>clearTimeout(t);
+ },[eventTime,r.clock.serverNow]);
+ useEffect(()=>{if(done)open(null)},[done]);
+ const post=(event:string,args={})=>{
+  if(locked||inFlight.current)return;
+  inFlight.current=true;beep('ready');send(event,args);
+ };
+ const eligible=(p:Player)=>choosing&&p.alive&&(revenge||justice||p.id!==myId)&&(!(stage==='revote'||justice)||r.tie.includes(p.id));
+ const target=players.find(p=>p.id===suspect&&eligible(p));
+ const showPoll=!!lastPoll&&(done||recent||stage==='discussion'&&lastPoll.round===r.round||stage==='justice'||stage==='white'||stage==='revenge');
+ const n=players.length;
+ const {w,h}=size;
+ const desktop=w>=980&&h>450,short=h<385;
+ const center=desktop?Math.min(340,w*.29):0;
+ const columns=desktop?(n>8?4:2):short?Math.min(Math.ceil(n/2),Math.max(3,Math.floor(w/103))):w>=590?Math.min(4,Math.ceil(n/2)):n<=12?2:3;
+ const rows=Math.ceil(n/columns);
+ const top=short?39:n>12?59:74;
+ const bottom=short?52:101;
+ const area=desktop?h:h-top-bottom;
+ const unit=Math.floor((area-4)/rows);
+ const tile=Math.floor((w-center-8)/columns);
+ const dense=unit<77||tile<123;
+ const height=Math.min(desktop?250:238,unit-5);
+ const wide=tile>=185;
+ const head=done?({white:'Mr. White gagne',civil:'Victoire des Civils',infiltrators:'Victoire des infiltrés'}[r.winner]??'Partie interrompue'):
+  stage==='description'?(mine?'À toi de jouer':person(r,r.speaker)+' décrit'):
+  stage==='discussion'?'Discussion':vote?(stage==='revote'?'Égalité · revote':'Vote secret'):
+  stage==='justice'?'La Déesse tranche':stage==='white'?'Dernière chance · Mr. White':'Vengeance';
+ const hint=done?r.reason:mine?(r.mime===myId?'Mime ton mot devant le groupe.':'Donne un indice sans dire ton mot.'):
+  vote?r.voteCount+' / '+r.voterCount+' votes · '+(hasVoted?'Bulletin validé':canVote?'Choisis un suspect':'Observe les votes'):
+  stage==='discussion'?'Comparez les versions avant le vote.':
+  stage==='white'?(white?'Retrouve le mot des Civils.':person(r,actor!)+' tente le mot des Civils.'):
+  stage==='description'?'Prochain · '+(r.order[r.order.indexOf(r.speaker)+1]?person(r,r.order[r.order.indexOf(r.speaker)+1]):'discussion'):
+  person(r,actor!)+' choisit une cible.';
+ const tone=done?A.gold:stage==='white'?A.text:mine?A.green:vote?A.pink:accent;
+ const cue=done?r.reason:white?'Retrouve le mot des Civils.':!seen&&r.round===1&&!r.clues.length?'Découvre ton dossier · Ma carte':lastOut&&recent?person(r,lastOut.id)+' éliminé · '+camps[lastOut.camp]:hint;
+ const banner=<View style={[s.banner,{width:desktop?'100%':w,height:desktop?undefined:top,gap:short?1:4}]}>
+  <View style={[s.row,{justifyContent:'center'}]}>
+   <Text style={[s.small,{color:accent}]}>T{r.round}</Text>
+   <Flash key={moment} zoom><Text accessibilityLiveRegion="polite" numberOfLines={1} adjustsFontSizeToFit style={[s.title,{fontSize:short?13:18,color:tone,maxWidth:desktop?center-80:w-95}]}>{head}</Text></Flash>
+   {!!r.deadline&&!done&&<Clock r={r}/>}
+   {done&&<Text style={s.small}>{duration((r.clock.endedAt??r.clock.serverNow)-r.clock.startedAt)}</Text>}
+  </View>
+  <Text numberOfLines={desktop?3:1} style={[s.note,{color:cue!==hint?A.gold:A.text}]}>{cue}</Text>
+  {desktop&&<Text style={[s.note,{marginTop:10}]}>{done?'Ouvre un dossier pour relire les indices.':vote?'Sélectionne un agent, puis confirme.':'Touche un agent pour consulter ses indices et noter tes soupçons.'}</Text>}
+ </View>;
+ function card(p:Player,i:number){
+  const clues=r.clues.filter(c=>c.id===p.id),last=clues.at(-1),previous=clues.at(-2);
+  const current=last?.round===r.round;
+  const latest=!!last&&last===r.clues.at(-1)&&!done;
+  const turn=r.order.indexOf(p.id)+1;
+  const focus=p.id===actor,selected=p===target,can=eligible(p);
+  const out=lastOut?.id===p.id&&recent;
+  const color=selected?A.gold:out?A.red:focus?A.green:latest&&!vote?accent:!p.alive?'#6B657E':can?A.pink:'#554575';
+  const markIcon=marks[p.id]===1?' ?':marks[p.id]===2?' ✓':'';
+  const status=done?camps[p.camp!]:(focus?'▶':!p.alive?'×':!p.connected?'○':p.id===r.mime?'Mime':p.id===r.justice?'⚖':current?'✓':'…');
+  const label=showPoll?(lastPoll!.counts[p.id]??0)+' voix':!p.alive?camps[p.camp!]:focus?'En action':p.id===myId?'Toi':'';
+  const row=Math.floor(i/columns),col=i%columns,count=Math.min(columns,n-row*columns);
+  const left=desktop?(col<Math.ceil(columns/2)?col*tile:w-(columns-col)*tile):w/2-count*tile/2+col*tile;
+  const small=height<58;
+  return <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={(can?'Voter pour ':'Dossier de ')+p.name} accessibilityState={{selected}}
+   onPress={()=>{if(can){pick(selected?'':p.id);beep()}else open(p.id)}} onLongPress={()=>open(p.id)}
+   style={({pressed})=>[s.agent,{width:tile-5,height,left:left+2,top:row*unit+(unit-height)/2,borderColor:color,
+    borderWidth:focus||selected||out?2:1,backgroundColor:selected?'#473325':focus?'#12373F':p.alive?'#211B37':'#191927',opacity:pressed?.75:1,paddingHorizontal:dense?3:7}]}>
+   <View style={[s.row,{gap:dense?2:5}]}>
+    <Text style={[s.small,{fontSize:dense?10:12,color:focus?A.green:A.muted}]}>{turn||'×'}</Text>
+    <Flash key={String(focus)+String(selected)+String(out)+String(showPoll)} zoom><SkinAvatar size={dense?16:height>130?35:24} skin={p.skin}/></Flash>
+    <Text numberOfLines={1} style={{flex:1,fontSize:dense?11:14,color:!p.alive?A.muted:p.id===myId?A.green:A.text,fontFamily:A.bold}}>{p.name}</Text>
+    <Text style={[s.small,{color:markIcon?A.gold:focus?A.green:!p.alive?A.red:A.muted}]}>{selected?'◎':markIcon||(!done?status:'')}</Text>
    </View>
-   <View style={{gap:6}}>{r.stage==='description'&&r.speaker===me.id&&<>{r.mime===me.id?<><Text style={s.body}>Vous êtes Mr. Meme ce tour : mimez devant les autres.</Text><Button label="J’ai terminé mon mime" disabled={blocked} onPress={()=>send('describe')}/></>:<><TextInput accessibilityLabel="Votre indice" placeholder="Un mot ou une courte phrase…" placeholderTextColor="#B4A3C4" value={input} onChangeText={setInput} maxLength={120} style={s.input}/><Button label="Donner cet indice" disabled={blocked||!input.trim()} onPress={()=>send('describe',{clue:input})}/></>}</>}{r.stage==='discussion'&&<><Text style={s.body}>Échangez oralement, dans la même pièce ou en appel. L’hôte ouvre les votes lorsque tout le monde a pu parler.</Text>{host&&<Button label="Ouvrir les votes" disabled={blocked} onPress={()=>send('openVote')}/>}</>}{['vote','revote'].includes(r.stage)&&<Text style={s.body}>{r.voted.length} vote(s) reçu(s). {r.voted.includes(me.id)?'Votre vote est enregistré.':''}</Text>}{r.stage==='white'&&r.pending?.id===me.id&&<><TextInput accessibilityLabel="Mot des Civils" placeholder="Le mot des Civils…" placeholderTextColor="#B4A3C4" value={input} onChangeText={setInput} maxLength={80} style={s.input}/><Button label="Confirmer ma réponse" disabled={blocked||!input.trim()} onPress={()=>send('white',{word:input})}/></>}{r.stage==='revenge'&&r.pending?.id===me.id&&<Button label="Ne pas me venger" secondary disabled={blocked} onPress={()=>send('revenge',{id:null})}/>}</View>
-   {target&&canTarget&&<Chip label={'Confirmer · '+r.players.find((p:any)=>p.id===target)?.name} active disabled={blocked} onPress={()=>{send(action,{id:target});setTarget(null)}}/>}
-  </View>
-  <View style={{flex:1,justifyContent:'center',gap:6}}>
-    <View style={play.wrap}>
-      {r.players.map((p:any)=>{
-        const eligible=canTarget&&p.alive&&(action!=='vote'||p.id!==me.id)&&(!['revote','justice'].includes(r.stage)||r.tie.includes(p.id));
-        return <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={p.name} disabled={!eligible||blocked} onPress={()=>setTarget(p.id)}
-          style={{alignItems:'center',justifyContent:'center',padding:3,backgroundColor:target===p.id?'#604146':'#27213C',borderWidth:1,
-          borderColor:p.id===r.speaker||p.id===target?'#FFD98E':eligible?'#AB84EE':'#41334E',borderRadius:7,
-          width:r.players.length>12?'23%':r.players.length>6?'31%':'47%',height:flat?41:r.players.length>12?48:68}}>
-          {(!flat&&r.players.length<=12)&&<SkinAvatar skin={p.skin} size={24}/>}
-          <Text style={play.small} ellipsizeMode="middle" numberOfLines={1}>{p.name}</Text>
-          <Text numberOfLines={1} style={{color:'#E6B9FF',fontSize:11}}>{p.id===r.justice?'⚖ ':''}{p.id===r.mime?'Mime · ':''}{!p.connected?'Absent':p.alive?p.score+' pts':p.camp||'Éliminé'}</Text>
-        </Pressable>;
-      })}
-    </View>
-    <Pocket label="Détails des joueurs">{r.players.map((p:any)=><Text key={p.id} style={arcade.body}>{p.name} · {p.score} pts · {p.alive?'En jeu':p.camp} {p.connected?'':' · absent'}</Text>)}</Pocket>
-  </View>
-  {reveal&&secret&&<Sheet visible title="Mon secret" onClose={()=>setReveal(false)}><View style={[s.secret,{gap:8}]}><Text style={s.word}>{secret.word||'AUCUN MOT'}</Text><Text style={s.body}>{secret.word?'Civil ou Undercover ? À vous de le découvrir.':'Vous êtes Mr. White. Improvisez et trouvez le mot des Civils.'}</Text>{secret.special.map((id:string)=><Text key={id} style={s.body}>{roles[id][0]} — {roles[id][1]}</Text>)}{secret.lover&&<Text style={s.body}>Votre partenaire : {secret.lover}</Text>}{secret.duelist&&<Text style={s.body}>Votre rival : {secret.duelist}</Text>}</View></Sheet>}
- </View>:<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}><Text style={s.subtitle}>UN MOT À GARDER. UN DOUTE À SEMER.</Text><Text style={s.body}>{e.connected?'● Connecté':'○ Connexion au serveur…'}</Text>
-{!r?<ArcadeEntry gameId="undercover" name={name} code={code} join={join} onName={setName} onCode={setCode} onJoin={setJoin} connected={e.connected} busy={e.busy} onSubmit={()=>send(join?'join':'create',{name:name.trim(),code})}/>:<>{r.phase!=='waiting'&&<View style={s.panel}><Text style={s.kicker}>SALLE {r.code} · TOUR {r.round||'—'}</Text><Text style={s.heading}>{r.phase==='waiting'?'Rassemblez les suspects':r.phase==='finished'?r.reason:r.paused?'En attente de reconnexion':({description:actor?.name+' décrit son mot',discussion:'Discutez : qui vous semble suspect ?',vote:'Vote secret : choisissez un suspect',revote:'Égalité : votez entre les ex æquo',justice:'La Déesse de la Justice tranche',white:actor?.name+' tente le mot des Civils',revenge:actor?.name+' peut se venger'} as any)[r.stage]}</Text><Text style={s.body}>{r.players.length} joueurs · {r.players.filter((p:any)=>p.alive).length} en jeu</Text></View>}
-{r.phase==='waiting'?<ArcadeLobby onSkin={skin=>send('skin',{skin})} gameId="undercover" code={r.code} players={r.players} hostId={r.hostId} myId={e.state?.myId} connected={e.connected} busy={e.busy} onReady={()=>send('ready')} onStart={()=>send('start')} canStart={r.settings.undercover+r.settings.white>=1&&r.settings.undercover+r.settings.white<r.players.length-1&&(r.players.length>=5||!r.settings.roles.some((x:string)=>['lovers','revenge','duel'].includes(x)))} reason="Il faut deux Civils, un infiltré et cinq joueurs pour les Amoureux, Duellistes ou la Vengeuse." settingsKey={JSON.stringify(r.settings)}><Text style={arcade.label}>Composition</Text>{(['undercover','white'] as const).map(k=><View key={k} style={arcade.row}><Text style={arcade.body}>{k==='white'?'Mr. White':'Undercovers'} : {r.settings[k]}</Text><ArcadeButton label="−" disabled={!host||blocked||r.settings[k]===0} onPress={()=>settings({[k]:r.settings[k]-1})}/><ArcadeButton label="+" disabled={!host||blocked||r.settings[k]>=(k==='white'?5:8)} onPress={()=>settings({[k]:r.settings[k]+1})}/></View>)}<Text style={arcade.body}>Civils : {r.players.length-r.settings.undercover-r.settings.white}. Au moins deux Civils et un infiltré.</Text><Text style={arcade.label}>Pouvoirs optionnels</Text>{Object.entries(roles).map(([id,[title,body]])=><View key={id} style={{gap:8}}><ArcadeButton label={(r.settings.roles.includes(id)?'✓ ':'')+title} secondary={!r.settings.roles.includes(id)} disabled={!host||blocked} onPress={()=>settings({roles:r.settings.roles.includes(id)?r.settings.roles.filter((x:string)=>x!==id):[...r.settings.roles,id]})}/><Text style={arcade.body}>{body}</Text></View>)}</ArcadeLobby>:<>
+   {done&&<Flash key="end" delay={i*40}><Text numberOfLines={1} style={[s.small,{color:p.camp==='civil'?A.blue:p.camp==='white'?A.gold:A.pink}]}>{status} {height>=75?'· '+p.score+' pts':''}</Text></Flash>}
+   {!done&&height>=72&&<Flash key={showPoll?'poll'+lastPoll?.ballot:'status'} delay={showPoll?i*25:0}><Text numberOfLines={1} style={s.small}>{!p.alive?(showPoll?'× ':'Éliminé · ')+camps[p.camp!]:!p.connected?'Absent':focus?'À son tour':p.id===myId?'Toi':p.id===r.justice?'Déesse':'En jeu'}{showPoll?' · '+label:''}</Text></Flash>}
+   {done&&showPoll&&height>=120&&<Text style={[s.small,{color:A.gold}]}>{label}</Text>}
+   {last?<View style={[s.bubble,{backgroundColor:latest?'#FFE8A9':current||done?'#F3EAFF':'#39304F',paddingVertical:small?0:dense?2:5}]}>
+    {!small&&<View style={[s.tip,{borderBottomColor:latest?'#FFE8A9':current||done?'#F3EAFF':'#39304F'}]}/>}
+    <Flash key={last.round} zoom><Text numberOfLines={height>150?2:1} style={{color:current||done?'#251935':'#DED2ED',fontFamily:A.bold,fontSize:small?10:dense?12:14}}>
+     {(!current||wide)&&!done?'T'+last.round+' · ':''}{last.text}
+    </Text></Flash>
+   </View>:!small&&<Text style={s.note}>{focus?'En cours…':'···'}</Text>}
+   {!done&&height<72&&!small&&<Text numberOfLines={1} style={s.small}>{label||(!current?'En attente':'Indice donné')}</Text>}
+   {small&&height>=43&&showPoll&&!done&&<Text style={[s.small,{fontSize:9,color:A.gold}]}>{label}</Text>}
+   {last&&height>=112&&<Text numberOfLines={1} style={s.small}>T{last.round} · #{last.order} · {stamp(last.at)}</Text>}
+   {previous&&height>=163&&<Text numberOfLines={1} style={s.note}>T{previous.round} · {previous.text}</Text>}
+  </Pressable>;
+ }
+ const fields=mine&&r.mime!==myId||white;
+ const submit=()=>{if(input.trim())post(white?'white':'describe',white?{word:input.trim()}:{clue:input.trim()})};
+ const action=done?<Text style={[s.note,{color:A.gold}]} numberOfLines={2}>Civils · {r.pair?.[0]}　Undercover · {r.pair?.[1]}</Text>:
+  fields?<View style={[s.row,{flex:1}]}>
+   <TextInput key={moment} accessibilityLabel={white?'Mot des Civils':'Votre indice'} placeholder={white?'Mot des Civils…':'Ton indice…'}
+    autoFocus={Platform.OS==='web'&&screen>=980&&!panel} autoCorrect={false} returnKeyType="send" onSubmitEditing={submit}
+    placeholderTextColor={A.muted} style={s.input} value={input} editable={!locked} onChangeText={type} maxLength={white?80:120}/>
+   <Button title={white?'Tenter':'Envoyer'} onState disabled={locked||!input.trim()} on={submit}/>
+  </View>:mine?<Button title="Mime terminé" disabled={locked} on={()=>post('describe')}/>:
+  stage==='discussion'&&myId===r.hostId?<Button title="Ouvrir le vote" onState disabled={locked} on={()=>post('openVote')}/>:
+  choosing?<View style={[s.row,{flex:1,justifyContent:'center'}]}>
+   {target?<Button title={'Confirmer · '+target.name} color={A.gold} disabled={locked} onState on={()=>post(revenge?'revenge':justice?'justice':'vote',{id:target.id,ballot:r.ballot})}/>:<Text style={[s.note,{flexShrink:1}]}>Touche ta cible sur le plateau</Text>}
+   {revenge&&<Button title="Passer" on={()=>post('revenge',{id:null})}/>}
+  </View>:<Text style={[s.note,{flexShrink:1}]} numberOfLines={2}>{hasVoted&&vote?'✓ Vote enregistré':stage==='discussion'?'L’hôte ouvre le vote.':stage==='white'?'Tentative en cours…':'Touche un agent pour voir ses indices.'}</Text>;
+ const tools=<View style={[s.row,{justifyContent:'center'}]}>
+   {!done&&<Flash zoom><Button icon="lock" title={seen?'Mon mot':'Ma carte'} onState={!seen} on={()=>{read(true);open('secret')}}/></Flash>}
+   <Button title={done?'Indices et votes':'Comparer'} icon="layers" on={()=>open('')}/>
+ </View>;
+ const footer=<View style={[s.footer,{height:desktop?undefined:bottom,flexDirection:short?'row':'column'}]}>
+  {tools}<View style={[s.row,{justifyContent:'center',height:44,flex:short?1:undefined,width:short?undefined:'100%'}]}>{action}</View>
+ </View>;
+ return <View style={{flex:1,marginHorizontal:5,marginBottom:4}} testID="under-table" onLayout={e=>measure({w:e.nativeEvent.layout.width,h:e.nativeEvent.layout.height})}>
+  {desktop?<LinearGradient colors={['#302450','#151226']} style={[s.console,{width:center,left:(w-center)/2,borderColor:tone}]}>{banner}{footer}</LinearGradient>:banner}
+  <View style={{height:area,width:w}}>{players.map(card)}</View>
+  {!desktop&&footer}
+  {panel==='secret'&&<Secret data={data} close={()=>open(null)}/>}
+  {panel!==null&&panel!=='secret'&&<Compare initial={panel} r={r} marks={marks} mark={(id,n)=>mark({...marks,[id]:n})} myId={myId} close={()=>open(null)}/>}
+ </View>;
+}
 
-
-{r.phase==='finished'&&<View style={s.panel}><Text style={s.heading}>Les mots étaient…</Text><Text style={s.body}>Civils : {r.pair?.[0]} · Undercovers : {r.pair?.[1]}</Text></View>}</>}
-<View style={[s.panel,r.phase==='waiting'&&{display:'none'}]}><Text style={s.heading}>Autour de la table</Text>{r.players.map((p:any)=>{const eligible=canTarget&&p.alive&&(action!=='vote'||p.id!==me.id)&&(!['revote','justice'].includes(r.stage)||r.tie.includes(p.id));return <Pressable key={p.id} accessibilityRole="button" disabled={!eligible||blocked} onPress={()=>setTarget(p.id)} style={[s.player,target===p.id&&s.selected,!p.alive&&{opacity:.6}]}><SkinAvatar skin={p.skin} size={36}/><Text style={s.playerName}>{p.name}{p.id===me.id?' · vous':''}{p.id===r.justice?' · ⚖':''}{p.id===r.mime&&r.stage==='description'?' · MIME':''}</Text><Text style={s.body}>{!p.connected?'Déconnecté':r.phase==='waiting'?(p.ready?'✓ Prêt':'En préparation'):p.alive?'En jeu':'Éliminé'} · {p.score} pts{p.camp?' · '+p.camp:''}</Text>{r.phase==='finished'&&<Text style={s.body}>{p.special.map((id:string)=>roles[id][0]).join(' · ')}</Text>}</Pressable>})}{target&&canTarget&&<Button label={'Confirmer : '+r.players.find((p:any)=>p.id===target)?.name} disabled={blocked} onPress={()=>{send(action,{id:target});setTarget(null)}}/>}</View></>}
-</ScrollView>}<Sheet visible={help} onClose={()=>setHelp(false)} title="Règles d’Undercover"><View style={{gap:18}}><Text style={s.help}>Les Civils reçoivent le même mot, les Undercovers un mot proche, sans connaître leur camp. Mr. White n’a pas de mot. Chacun donne un indice, puis vous discutez et votez secrètement. Les éliminés révèlent leur camp. Mr. White éliminé peut tenter le mot des Civils.</Text><Text style={s.help}>Les Civils gagnent sans infiltré restant. Les infiltrés gagnent dès qu’il reste au plus un Civil. Une bonne réponse de Mr. White lui donne la victoire immédiate. Points : Civil 2, Undercover 10, Mr. White 6.</Text>{Object.entries(roles).map(([id,[title,body]])=><View key={id}><Text style={[s.help,{fontFamily:sansBold}]}>{title}</Text><Text style={s.help}>{body}</Text></View>)}<Text style={s.help}>Conventions de cette version : en cas d’égalité sans Déesse, on revote entre les ex æquo. Les pouvoirs d’élimination sont résolus avant de vérifier la victoire ; Mr. White tente son mot avant sa vengeance. Les rôles peuvent se cumuler. Les échanges oraux nécessitent d’être ensemble ou en appel.</Text><Button label="J’ai compris" onPress={()=>setHelp(false)}/></View></Sheet><Sheet visible={quit} onClose={()=>setQuit(false)} title="Quitter la salle ?" subtitle="Quitter pendant la partie l’interrompt pour tous."><Button label="Quitter et revenir à l’accueil" onPress={()=>{send('leave');setQuit(false);router.replace('/')}}/><Button label="Rester" secondary onPress={()=>setQuit(false)}/></Sheet></SafeAreaView>}
-const s=StyleSheet.create({page:{flex:1,backgroundColor:'#171323'},content:{width:'100%',maxWidth:900,alignSelf:'center',padding:18,gap:16,paddingBottom:48},header:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',alignItems:'center',gap:12},row:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:10},title:{fontFamily:serif,fontSize:48,color:'#E8C3FF'},subtitle:{fontFamily:sansBold,fontSize:10,letterSpacing:2,color:'#C8AFD8'},kicker:{fontFamily:sansBold,fontSize:11,letterSpacing:1,color:'#DDB7F7'},heading:{fontFamily:serif,fontSize:26,color:'#FAEDFF'},body:{fontSize:15,lineHeight:23,color:'#DED3E5'},panel:{padding:18,borderRadius:20,borderWidth:1,borderColor:'#554363',backgroundColor:'#261E34',gap:14},secret:{padding:20,gap:16,borderWidth:1,borderColor:'#BA83D5',borderRadius:20,backgroundColor:'#34223F'},word:{fontFamily:sansBold,fontSize:30,color:'#F6DBAD',textAlign:'center'},button:{backgroundColor:'#E2B7F6',paddingHorizontal:16,paddingVertical:13,borderRadius:12,minHeight:46,justifyContent:'center'},secondary:{backgroundColor:'#453151',borderWidth:1,borderColor:'#8D719B'},buttonText:{fontFamily:sansBold,fontSize:14,color:'#281331',textAlign:'center'},input:{borderWidth:1,borderColor:'#81638E',borderRadius:12,padding:14,color:'#FFF4FF',fontSize:16,backgroundColor:'#1A1425'},role:{gap:8,paddingVertical:7},player:{padding:14,borderWidth:1,borderColor:'#604C70',borderRadius:13,gap:5},selected:{backgroundColor:'#543464',borderColor:'#F4D397',borderWidth:2},playerName:{fontFamily:sansBold,fontSize:16,color:'#FFF1FF'},error:{color:'#FFD2D2',fontSize:15,lineHeight:22,padding:14,backgroundColor:'#622F41',borderRadius:12},help:{fontSize:16,lineHeight:25,color:'#493F35'}});
+export default function Undercover(){
+ const e=useUndercover(),params=useLocalSearchParams<{code?:string}>();
+ const [name,setName]=useState(''),[code,setCode]=useState(params.code||''),[join,setJoin]=useState(!!params.code),[help,setHelp]=useState(false);
+ const data:Data|null=e.state,r=data?.room,locked=e.busy||!e.connected;
+ return <SafeAreaView style={a.page}><ArcadeBackdrop/>
+  <RoomControls onRules={()=>setHelp(true)} error={e.error} match={r} phase={r?.phase} gameId="undercover"
+   onRestart={r?.phase==='finished'?()=>e.send('rematch'):undefined} code={r?.code} players={r?.players} hostId={r?.hostId}
+   myId={data?.myId} connected={e.connected} busy={e.busy} onLeave={()=>e.send('leave')} onRemove={id=>e.send('remove',{id})}/>
+  {data&&r&&r.phase!=='waiting'?<Desk key={r.match} data={data} send={e.send} locked={locked}/>:
+   !r?<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={a.container}>
+    <ArcadeEntry gameId="undercover" name={name} code={code} join={join} onName={setName} onCode={setCode} onJoin={setJoin}
+     connected={e.connected} busy={e.busy} onSubmit={()=>e.send(join?'join':'create',{name:name.trim(),code})}/></ScrollView>:
+    <ArcadeLobby dock gameId="undercover" code={r.code} players={r.players} hostId={r.hostId} myId={data?.myId} connected={e.connected} busy={e.busy}
+      onSkin={skin=>e.send('skin',{skin})} onReady={()=>e.send('ready',{readyAt:e.state.room.revision})} onStart={()=>e.send('start')}
+      canStart={valid(r)} reason="Il faut deux Civils, un infiltré et cinq joueurs pour les Amoureux, Duellistes ou la Vengeuse." settingsKey={JSON.stringify(r.settings)}>
+      <Setup r={r} send={e.send} disabled={locked||data?.myId!==r.hostId}/>
+    </ArcadeLobby>}
+  <ArcadeDialog title="Undercover" open={help} onClose={()=>setHelp(false)}><Rules/></ArcadeDialog>
+ </SafeAreaView>;
+}
+const s=StyleSheet.create({
+ console:{position:'absolute',top:'14%',bottom:'14%',borderRadius:18,borderWidth:1,padding:12,justifyContent:'center',gap:24,zIndex:1},
+ banner:{alignItems:'center',justifyContent:'center'},
+ title:{fontFamily:A.bold,textAlign:'center'},
+ row:{flexDirection:'row',alignItems:'center',gap:6},
+ agent:{position:'absolute',justifyContent:'space-evenly',borderRadius:10},
+ small:{fontFamily:A.mono,color:'#CEBDDE',fontSize:11,textAlign:'center'},
+ note:{color:'#C8BDD9',fontFamily:A.bold,fontSize:12,textAlign:'center'},
+ bubble:{marginTop:2,borderRadius:6,paddingHorizontal:5},
+ tip:{position:'absolute',top:-4,left:11,borderBottomWidth:5,borderLeftWidth:5,borderRightWidth:5,borderLeftColor:'transparent',borderRightColor:'transparent'},
+ footer:{alignItems:'center',gap:5,justifyContent:'space-evenly',backgroundColor:'#100F22',paddingHorizontal:4,borderRadius:10},
+ input:{minWidth:0,flex:1,borderRadius:8,borderWidth:1,borderColor:accent,paddingHorizontal:10,height:43,fontFamily:A.font,color:A.text,backgroundColor:'#201B36'}
+});
