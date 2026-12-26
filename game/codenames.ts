@@ -8,8 +8,12 @@ import {SERVER_URL} from './setup';
 export type Team='red'|'blue';
 export type Identity=Team|'green'|'neutral'|'assassin';
 export type CNPlayer={skin?:Skin;id:string;name:string;team:Team|null;role:'spy'|'agent';ready:boolean;connected:boolean};
+export type ClueEntry={
+ turn:number;team:Team;author:string;by:string;word:string;number:number|'unlimited';invalid?:boolean;
+ picks:{index:number;word:string;color:Identity}[];
+};
 export type CNState={myId:string;privateKey:Identity[]|null;allKeys:Record<Team,Identity[]>|null;canClue:boolean;canGuess:boolean;room:{
- clock:MatchClock|null;phaseId:number;phaseStartedAt:number;deadline:number|null;
+ clueHistory:ClueEntry[];turn:number;clock:MatchClock|null;phaseId:number;phaseStartedAt:number;deadline:number|null;
  clueSeconds:number;guessSeconds:number;problems:string[];
  action?:{id:number;kind:'clue'|'guess'|'invalid'|'pass'|'timeout';index?:number;actor?:string;team:Team|null;color?:Identity}|null;
  code:string;hostId:string;mode:'classic'|'duo';turns:number;errors:number;phase:string;stage:string;team:Team|null;board:{word:string;revealed:Identity|null;missed:Team[]}[];clue:{by:string;word:string;number:number|'unlimited';team:Team}|null;guesses:number;limit:number|null;innocent:number;closed:number;sudden:boolean;winner:string|null;reason:string;history:{id:number;text:string}[];revision:number;penalized:boolean;remaining:{red?:number;blue?:number;total?:number;redDone?:boolean;blueDone?:boolean}|null;score:number|null;paused:boolean;players:CNPlayer[]}};

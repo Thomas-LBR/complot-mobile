@@ -7,6 +7,7 @@ import {ArcadeButton} from './ArcadeUI';
 import {duration,useServerTime} from './MatchJournal';
 import {useValidation} from './Feedback';
 import {Chip,GameProps,ink,teamName} from './CodeLobby';
+import CodeHistory,{ChosenWords,historyTitle} from './CodeHistory';
 import CodeGrid,{Pulse} from './CodeGrid';
 import SkinAvatar from './SkinAvatar';
 import Text from './Text';
@@ -55,6 +56,7 @@ function Composer({state,send,locked,close,error,clearError}:GameProps&{close:()
  </ArcadeDialog>;
 }
 function Caption({r,active,duo}:{r:Room;active:Team|null;duo:boolean}){
+ const entry=r.clueHistory?.at(-1);
  const by=r.players.find(p=>p.id===r.clue?.by);
  const clue=r.clue;
  const action=r.action;
@@ -71,13 +73,18 @@ function Caption({r,active,duo}:{r:Room;active:Team|null;duo:boolean}){
     {clue&&<Pulse mode="score"><Text style={[s.title,{fontSize:18,color:A.gold}]}>× {clue.number==='unlimited'?'∞':clue.number}</Text></Pulse>}
    </View>
   </Pulse>
-  <Text numberOfLines={1} style={[s.small,{color:message?A.gold:A.muted}]}>{message||(by?'Indice de '+by.name:'Feu vert à l’équipe active')}</Text>
+  {clue&&entry&&r.stage==='guess'?<>
+   <Text style={[s.small,{color:A.text,fontSize:12}]}>{r.guesses} essai{r.guesses===1?'':'s'} · {r.limit===null?'illimités':(r.limit-r.guesses)+' restant'+(r.limit-r.guesses===1?'':'s')}{entry.invalid?' · Invalide':''}</Text>
+   <ChosenWords entry={entry}/>
+  </>:<Text numberOfLines={1} style={[s.small,{color:message?A.gold:A.muted}]}>{message||(by?'Indice de '+by.name:'Feu vert à l’équipe active')}</Text>}
  </View>;
 }
 export default function CodeMission({state,send,locked,error,clearError}:GameProps&{error:string;clearError:()=>void}){
  const {room:r,myId,privateKey}=state;
  const me=r.players.find(p=>p.id===myId)!;
  const {width,height}=useWindowDimensions();
+ const rail=width>=1050&&height>=600;
+ const [history,showHistory]=useState(false);
  const side=height<510&&width>=555,small=width<570;
  const [keyOn,toggle]=useState(false),[selected,select]=useState<number|null>(null);
  const [modal,open]=useState<'clue'|'penalty'|'info'|null>(null);
@@ -89,7 +96,7 @@ export default function CodeMission({state,send,locked,error,clearError}:GamePro
  const winners=r.players.filter(p=>p.team===r.winner||r.winner==='win');
  const result=r.winner==='win'?'Mission réussie':r.winner==='loss'?'Mission échouée':!r.winner?'Mission arrêtée':r.winner==='red'?'Victoire rouge':'Victoire bleue';
  const canMark=host&&r.stage==='guess'&&!r.penalized;
- const n=r.limit===null?'∞':Math.max(0,r.limit-r.guesses);
+ const archive=rail?null:<Chip label="Indices" color={A.blue} active onPress={()=>showHistory(true)}/>;
  const status=state.canClue?'Donne un indice':penalty?'Offre ou passe':state.canGuess?'À toi de jouer':r.paused?'Partenaire absent':r.sudden?'Mort subite':'Observe la table';
  const close=()=>open(null);
  function team(t:Team){
@@ -112,9 +119,10 @@ export default function CodeMission({state,send,locked,error,clearError}:GamePro
  const buttons=<View style={{gap:5}}>
    {!end&&<View style={[s.row,{justifyContent:'space-between',gap:6}]}>
      <Text numberOfLines={1} style={[a.label,{flexShrink:1,fontSize:12,color:ink[me.team??'green']}]}>{me.team&&teamName(me.team,duo)} · {duo?'Duo':me.role==='spy'?'Espion':'Agent'}</Text>
-     <Text numberOfLines={1} style={[s.label,{flexShrink:1,fontSize:12}]}>{r.stage==='guess'?(state.canGuess?'À toi · ':'')+n+' essai'+(n===1?'':'s'):status}</Text>
+     <Text numberOfLines={1} style={[s.label,{flexShrink:1,fontSize:12}]}>{status}</Text>
    </View>}
    <View style={s.wrap}>
+     {archive}
      {!end&&!!privateKey&&!penalty&&<Chip label={keyOn?'Cacher clé':'Voir clé'} active={keyOn} color={A.gold} onPress={()=>toggle(!keyOn)}/>}
      {!end&&state.canClue&&<Chip label="Donner l’indice" active color={A.green} disabled={locked} onPress={()=>{clearError();open('clue');}}/>}
      {!end&&selected!==null&&(state.canGuess||penalty)?<>
@@ -125,7 +133,7 @@ export default function CodeMission({state,send,locked,error,clearError}:GamePro
        {!end&&penalty&&<Chip label="Renoncer" disabled={locked} onPress={()=>send('penaltySkip')}/>}
        <Chip label={end?'Bilan':'Infos'} onPress={()=>open('info')}/>
      </>}
-     {!end&&canMark&&selected===null&&!side&&<Chip label="Invalide ?" onPress={()=>open('penalty')}/>}
+     {!end&&canMark&&selected===null&&!side&&!small&&<Chip label="Invalide ?" onPress={()=>open('penalty')}/>}
    </View>
  </View>;
  const info=<View style={{gap:7}}>
@@ -136,7 +144,8 @@ export default function CodeMission({state,send,locked,error,clearError}:GamePro
    {r.players.map(p=><View key={p.id} style={[s.row,winners.includes(p)&&{backgroundColor:'#40334A',padding:5}]}><SkinAvatar skin={p.skin} size={28}/><Text style={[a.label,{color:ink[p.team??'green']}]}>{winners.includes(p)?'★ ':''}{p.name} · {duo?(p.team==='red'?'A':'B'):p.role==='spy'?'Espion':'Agent'}{p.connected?'':' · absent'}</Text></View>)}
    {canMark&&!end&&<Chip label="Déclarer l’indice invalide" onPress={()=>open('penalty')}/>}
  </View>;
- return <View testID="code-mission" style={[s.play,{padding:small||side?5:12,gap:side||small?5:10,flexDirection:side?'row':'column'}]}>
+ return <View testID="code-mission" style={[s.play,{padding:small||side?5:12,gap:rail?12:0,flexDirection:'row'}]}>
+  <View style={{flex:1,minWidth:0,gap:side||small?5:10,flexDirection:side?'row':'column'}}>
    {!side&&<View style={[!small&&s.row,{gap:5}]}>
      <View style={!small?{flex:1}:undefined}>{teams}</View>
      <View style={!small?{flex:1}:undefined}>{clue}</View>
@@ -146,9 +155,13 @@ export default function CodeMission({state,send,locked,error,clearError}:GamePro
      {side&&<>{teams}{clue}</>}
      {end?<View style={{gap:4}}>
        <Text style={[s.label,{color:A.gold}]} numberOfLines={1}>{r.reason} {winners.map(p=>p.name).join(' · ')}</Text>
-       <View style={s.wrap}><Chip label="Bilan" onPress={()=>open('info')}/></View>
+       <View style={s.wrap}>{archive}<Chip label="Bilan" onPress={()=>open('info')}/></View>
      </View>:buttons}
    </View>
+  </View>
+   {rail?<CodeHistory rail room={r} team={me.team}/>:history&&<ArcadeDialog open title={historyTitle} onClose={()=>showHistory(false)}>
+     <CodeHistory room={r} team={me.team}/>
+   </ArcadeDialog>}
    {modal==='clue'&&state.canClue&&<Composer state={state} locked={locked} send={send} close={close} clearError={clearError} error={error}/>}
    {modal==='info'&&<ArcadeDialog open title={end?result:'Mission'} onClose={close}>{info}</ArcadeDialog>}
    {modal==='penalty'&&<ArcadeDialog open title="Indice invalide ?" onClose={close}>

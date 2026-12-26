@@ -8,7 +8,8 @@ import {useArcade} from './ArcadeUI';
 import {ink} from './CodeLobby';
 
 const fill={red:'#A72F49',blue:'#2357A4',neutral:'#665842',green:'#116854',assassin:'#20122F'};
-const symbol={red:'R',blue:'B',green:'✓',neutral:'○',assassin:'×'};
+const archived={red:'#592C41',blue:'#243C63',neutral:'#403945',green:'#204940',assassin:'#20122F'};
+const symbol={red:'R',blue:'B',green:'A',neutral:'○',assassin:'×'};
 const labels={red:'Rouge',blue:'Bleu',green:'Agent',neutral:'Civil',assassin:'Assassin'};
 const native=Platform.OS!=='web';
 
@@ -32,8 +33,8 @@ function Badge({color,size}:{color:Identity;size:number}){
  <Path fill="#FFF6E6" d={color==='assassin'?'M4 1H12V3H14V10H12V14H10V12H9V14H7V12H6V14H4V10H2V3H4ZM4 5V8H7V5ZM9 5V8H12V5Z':color==='neutral'?'M5 1H11V7H5ZM3 9H13V11H15V15H1V11H3Z':'M5 1H11V4H13V5H15V7H1V5H3V4H5ZM3 8H7V10H3ZM9 8H13V10H9ZM1 15V12H5L8 15L11 12H15V15Z'} fillRule="evenodd"/>
  </Svg>;
 }
-type TileProps={word:string;id:number;face:Identity|null;revealed:boolean;missed:string;selected:boolean;allowed:boolean;width:number;height:number;onPick:(i:number)=>void;wrong:boolean};
-const Tile=memo(function Tile({word,id,face,revealed,missed,selected,allowed,width,height,onPick,wrong}:TileProps){
+type TileProps={word:string;id:number;face:Identity|null;archivedKey:boolean;revealed:boolean;missed:string;selected:boolean;allowed:boolean;width:number;height:number;onPick:(i:number)=>void;wrong:boolean};
+const Tile=memo(function Tile({word,id,face,archivedKey,revealed,missed,selected,allowed,width,height,onPick,wrong}:TileProps){
  const {reduced}=useArcade();
  const [hover,setHover]=useState(false);
  const progress=useRef(new Animated.Value(reduced?1:0)).current;
@@ -71,7 +72,7 @@ const Tile=memo(function Tile({word,id,face,revealed,missed,selected,allowed,wid
    animation.start();return ()=>animation.stop();
  },[lift,reduced,selected,allowed,hover]);
  const dark=revealed||!!face;
- const accent=selected?A.gold:hover&&allowed?A.green:tint;
+ const accent=selected?A.gold:archivedKey?(face==='neutral'?'#948781':tint+'88'):hover&&allowed?A.green:tint;
  return <Animated.View style={{flex:1,minWidth:0,height:'100%',opacity:progress,transform:[
     {perspective:750},{translateY:progress.interpolate({inputRange:[0,1],outputRange:[12,0]})},
     {translateY:lift},{rotateZ:neutral?flip.interpolate({inputRange:[0,.4,.65,1],outputRange:['0deg','0deg','-7deg','0deg']}):'0deg'},
@@ -83,20 +84,21 @@ const Tile=memo(function Tile({word,id,face,revealed,missed,selected,allowed,wid
     accessibilityLabel={word+(face?', '+labels[face]:'')+(revealed?', identifié':'')+(missed?', essai '+missed:'')}
     accessibilityState={{selected,disabled:!allowed}} onHoverIn={()=>setHover(true)} onHoverOut={()=>setHover(false)}
     onPress={()=>onPick(id)} style={({pressed})=>[s.tile,{
-      backgroundColor:selected?'#FFE8AB':face?fill[face]:civilian?'#E7D7B5':'#F7F1DE',
-      borderColor:accent,borderWidth:selected?3:2,borderBottomWidth:compact?3:5,
+      backgroundColor:selected?'#FFE8AB':face?(archivedKey?archived[face]:fill[face]):civilian?'#E7D7B5':'#F7F1DE',
+      borderColor:accent,borderWidth:selected?3:2,borderBottomWidth:archivedKey?2:compact?3:5,
       transform:[{translateY:reduced?0:pressed?3:0}],
     }]}>
     <View pointerEvents="none" style={[s.top,{top:compact?1:4}]}>
       <Text style={{fontFamily:A.mono,fontSize:compact?8:11,color:dark&&!selected?'#FFF5EB':'#645672'}}>{String(id+1).padStart(2,'0')}</Text>
-      <Text style={{fontFamily:A.bold,fontSize:compact?9:12,color:dark&&!selected?'#FFF5EB':'#4F4166'}}>{selected?'◆':face?symbol[face]:'···'}</Text>
+      <Text style={{fontFamily:A.bold,fontSize:compact?9:12,color:dark&&!selected?'#FFF5EB':'#4F4166'}}>{selected?'◆':archivedKey?'✓ '+(face?symbol[face]:''):face?symbol[face]:'···'}</Text>
     </View>
     <View pointerEvents="none">{lines.map((line,i)=><Svg key={i} width={Math.max(1,width-8)} height={Math.max(1,size*1.25)}
       viewBox={'0 0 '+Math.max(labelWidth,100*(width-8)/Math.max(size,1))+' 125'} preserveAspectRatio="none">
-       <Lettering x="50%" y={97} textAnchor="middle" fontFamily={A.bold} fontSize={100} fill={dark&&!selected?'#FFF7E9':'#211936'}>{line}</Lettering>
+       <Lettering x="50%" y={97} textAnchor="middle" fontFamily={A.bold} fontSize={100} fill={archivedKey&&!selected?'#D4CAD7':dark&&!selected?'#FFF7E9':'#211936'}>{line}</Lettering>
     </Svg>)}</View>
     <View pointerEvents="none" style={s.mark}>
-      {revealed&&face&&<Badge size={compact?11:Math.min(height*.21,24)} color={face}/>}
+      {archivedKey&&face==='neutral'&&<View style={{width:16,height:2,backgroundColor:ink.neutral}}/>}
+      {revealed&&face&&(!archivedKey||face!=='neutral')&&<Badge size={compact?9:Math.min(height*.21,24)} color={face}/>}
       {(!compact||!!missed||!!face&&height>=72&&width>=72)&&<Text style={{fontFamily:A.bold,fontSize:compact?8:10,color:dark&&!selected?A.text:'#594472'}}>
         {revealed&&face?labels[face].toUpperCase():missed?'○ '+missed:selected?'CHOIX':face?(compact?'':'CLÉ · ')+labels[face].toUpperCase():''}
       </Text>}
@@ -128,7 +130,9 @@ export default function CodeGrid({state,showKey,selection,choose,disabled}:{stat
        const i=y*5+x;
        const allowed=!disabled&&!b.revealed&&!!me.team&&!b.missed.includes(me.team)&&(state.canGuess||penalty&&privateKey?.[i]===me.team);
        const face=b.revealed??(showKey||penalty?privateKey?.[i]??null:null);
-       return <Tile key={i} id={i} word={b.word} width={width} height={height} face={face} revealed={!!b.revealed}
+       return <Tile key={i} id={i} word={b.word} width={width} height={height} face={face}
+          archivedKey={!!privateKey&&(showKey||penalty)&&(!!b.revealed||b.missed.some(t=>t!==me.team))}
+          revealed={!!b.revealed}
           wrong={b.revealed==='neutral'||b.revealed==='assassin'||(r.mode==='classic'&&r.action?.index===i&&r.action.team!==b.revealed)}
           missed={b.missed.map((t:Team)=>t==='red'?'A':'B').join('+')} selected={selection===i} allowed={allowed} onPick={choose}/>;
      })}
